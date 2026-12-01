@@ -78,7 +78,9 @@
   .btn.green { background: #1f6f3b; border-color: #2ea043; color: #fff; font-weight: 600; }
   button.danger { color: var(--red); }
   button.danger:hover { border-color: var(--red); background: rgba(248,81,73,.1); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
   button.sm { padding: 3px 8px; font-size: 12px; }
+  input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; vertical-align: middle; }
   input[type="text"], input[type="number"], select, textarea {
     background: #101319;
     color: var(--text);
@@ -130,8 +132,9 @@
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
     gap: 12px;
   }
-  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .field label { font-size: 12px; color: var(--muted); }
+  .field input:not([type="checkbox"]), .field select { width: 100%; min-width: 0; }
   .quick-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
   .table-wrap { overflow-x: auto; max-height: 62vh; border: 1px solid var(--border); border-radius: 8px; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -152,6 +155,14 @@
     gap: 12px;
     z-index: 20;
   }
+  #statusText { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; }
+  #statusInner { display: inline-block; will-change: transform; }
+  @keyframes statusMarquee {
+    0%, 16%   { transform: translateX(0); }
+    50%, 66%  { transform: translateX(var(--scroll-dist, 0px)); }
+    100%      { transform: translateX(0); }
+  }
+  #statusInner.scrolling { animation: statusMarquee var(--scroll-dur, 8s) linear infinite; }
   .hidden { display: none !important; }
   .modal-bg {
     position: fixed; inset: 0;
@@ -167,8 +178,29 @@
     padding: 20px;
     max-height: 90vh;
     overflow-y: auto;
+    box-shadow: 0 16px 40px rgba(0,0,0,.55);
   }
-  .modal h3 { margin: 0 0 12px 0; font-size: 16px; }
+  .modal h3 { margin: 0 0 12px 0; font-size: 16px; word-break: break-word; }
+  .ui-toast {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(27, 32, 43, .96);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 16px;
+    font-size: 13px;
+    max-width: calc(100vw - 24px);
+    box-shadow: 0 10px 28px rgba(0,0,0,.45);
+    z-index: 100;
+    text-align: center;
+    pointer-events: none;
+  }
+  .ui-toast.ok { border-color: rgba(63,185,80,.5); color: #9be9a8; }
+  .ui-toast.warn { border-color: rgba(210,153,34,.5); color: #f2cc60; }
+  .ui-toast.err { border-color: rgba(248,81,73,.5); color: #ffa198; }
   .search-hits {
     max-height: 240px;
     overflow-y: auto;
@@ -188,7 +220,21 @@
     font-size: 13px;
   }
   .hit-item:hover { background: var(--panel-alt); }
+  .hit-item.selected { background: rgba(76,139,245,.14); }
   .hit-item:last-child { border-bottom: none; }
+  .hits-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    margin-top: 8px;
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px 8px 0 0;
+    font-size: 12px;
+  }
+  .hits-bar + .search-hits { margin-top: 0; border-top: none; border-radius: 0 0 8px 8px; }
   .picked-banner {
     background: rgba(63,185,80,.12);
     border: 1px solid rgba(63,185,80,.4);
@@ -223,41 +269,74 @@
     .container { padding: 10px; }
     .card { padding: 12px; }
     .filter-bar input[type="text"] { width: 100% !important; }
-    .table-wrap { max-height: 65vh; }
+    .table-wrap { max-height: 65vh; overflow-x: hidden; }
+    .modal-bg { padding: 10px; }
+    .modal { padding: 14px; }
+    .modal .grid-form { gap: 8px; }
 
     thead { display: none; }
     table, tbody { display: block; width: 100%; }
     td { border: none; padding: 0; }
+    #itemsBody tr.empty-row,
+    #rosterBody tr.empty-row,
+    #vcBody tr.empty-row { display: block; }
+    #itemsBody tr.empty-row::before,
+    #rosterBody tr.empty-row::before,
+    #vcBody tr.empty-row::before { display: none; }
+    #itemsBody tr.empty-row td,
+    #rosterBody tr.empty-row td,
+    #vcBody tr.empty-row td { display: block; width: 100%; text-align: center !important; padding: 24px 12px !important; }
 
-    #itemsBody tr {
-      display: grid;
-      grid-template-columns: auto 1fr auto;
-      gap: 8px 10px;
-      align-items: center;
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--border);
-    }
-    #itemsBody td:nth-child(1) { grid-column: 1; grid-row: 1; }
-    #itemsBody td:nth-child(2) { grid-column: 3; grid-row: 1; justify-self: end; font-size: 12px; }
-    #itemsBody td:nth-child(3) { grid-column: 2; grid-row: 1; font-weight: 600; font-size: 14px; }
-    #itemsBody td:nth-child(4) { grid-column: 1 / 3; grid-row: 2; }
-    #itemsBody td:nth-child(4) input { width: 100% !important; max-width: 180px; }
-    #itemsBody td:nth-child(5) { grid-column: 3; grid-row: 2; justify-self: end; }
-
-    #rosterBody tr {
+    /* 三张表统一采用 Flexbox + ::before 强制换行，彻底杜绝长名称横向溢出，按钮严格右对齐 */
+    #itemsBody tr,
+    #rosterBody tr,
+    #vcBody tr {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px 12px;
-      padding: 10px 12px;
+      gap: 6px 8px;
+      padding: 10px 10px;
       border-bottom: 1px solid var(--border);
+      width: 100%;
     }
-    #rosterBody td:nth-child(1) { flex-basis: 100%; font-weight: 600; font-size: 14px; }
-    #rosterBody td:last-child { margin-left: auto; }
+    #itemsBody tr::before,
+    #rosterBody tr::before,
+    #vcBody tr::before {
+      content: "";
+      order: 4;
+      flex-basis: 100%;
+      height: 0;
+      margin: -3px 0;
+    }
+
+    /* 道具与装备：5列 [1:复选框, 2:分类, 3:名称, 4:数量, 5:操作] */
+    #itemsBody td:nth-child(1) { order: 1; flex: 0 0 22px; text-align: center; }
+    #itemsBody td:nth-child(3) { order: 2; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 14px; }
+    #itemsBody td:nth-child(2) { order: 3; flex: 0 0 auto; margin-left: auto; }
+    #itemsBody td:nth-child(4) { order: 5; flex: 1 1 0; min-width: 0; margin-left: 30px; }
+    #itemsBody td:nth-child(4) input { width: 100% !important; max-width: 150px; padding: 5px 8px; }
+    #itemsBody td:nth-child(5) { order: 6; flex: 0 0 auto; margin-left: auto; }
+
+    /* 兵员列表：7列 [1:复选框, 2:名称, 3:等级, 4:经验, 5:极限技, 6:EX, 7:操作] */
+    #rosterBody td:nth-child(1) { order: 1; flex: 0 0 22px; text-align: center; }
+    #rosterBody td:nth-child(2) { order: 2; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 14px; }
+    #rosterBody td:nth-child(7) { order: 3; flex: 0 0 auto; margin-left: auto; display: flex; gap: 4px; }
+    #rosterBody td:nth-child(3) { order: 5; margin-left: 30px; font-size: 12px; white-space: nowrap; }
+    #rosterBody td:nth-child(4) { order: 6; font-size: 12px; white-space: nowrap; }
+    #rosterBody td:nth-child(5) { order: 7; font-size: 12px; white-space: nowrap; }
+    #rosterBody td:nth-child(6) { order: 8; margin-left: auto; font-size: 12px; white-space: nowrap; }
+
+    /* 幻兵卡：6列 [1:复选框, 2:名称, 3:强化等级, 4:累计经验, 5:状态, 6:操作] */
+    #vcBody td:nth-child(1) { order: 1; flex: 0 0 22px; text-align: center; }
+    #vcBody td:nth-child(2) { order: 2; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 14px; }
+    #vcBody td:nth-child(6) { order: 3; flex: 0 0 auto; margin-left: auto; }
+    #vcBody td:nth-child(3) { order: 5; margin-left: 30px; font-size: 12px; white-space: nowrap; }
+    #vcBody td:nth-child(4) { order: 6; font-size: 12px; white-space: nowrap; }
+    #vcBody td:nth-child(5) { order: 7; margin-left: auto; white-space: nowrap; }
+    #vcBody .badge { white-space: nowrap; }
 
     .status-bar { padding: 6px 12px; }
-    #statusText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #fileMeta { white-space: nowrap; }
+    #fileMeta { white-space: nowrap; flex-shrink: 0; }
   }
 </style>
 </head>
@@ -294,6 +373,7 @@
       <div class="tab" data-tab="bank" onclick="switchTab('bank')">兵员强化池</div>
       <div class="tab" data-tab="items" onclick="switchTab('items')">道具与装备</div>
       <div class="tab" data-tab="roster" onclick="switchTab('roster')">兵员列表</div>
+      <div class="tab" data-tab="vc" onclick="switchTab('vc')">幻兵卡</div>
       <div class="tab" data-tab="raw" onclick="switchTab('raw')">高级数据</div>
     </div>
 
@@ -331,16 +411,18 @@
     <div id="tab-items" class="tab-panel hidden">
       <div class="card">
         <div class="filter-bar">
-          <input type="text" id="filterItems" placeholder="搜索道具、能力、装备名称或 ID..." style="width:260px;" oninput="renderItems()">
+          <input type="text" id="filterItems" placeholder="搜索道具、能力、装备名称或 ID（支持简繁体）..." style="width:260px;" oninput="renderItems()">
           <button class="primary" onclick="openAddItemModal()">+ 添加道具 / 装备</button>
+          <button id="btnSelectAllItems" onclick="toggleSelectAllItemsBtn()">全选</button>
+          <button class="danger" id="btnDelSelectedItems" onclick="deleteSelectedItems()" disabled>删除选中 (0)</button>
           <span id="itemsCount" class="muted"></span>
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
+                <th style="width:36px; text-align:center;"><input type="checkbox" id="itemsSelectAll" title="全选/取消当前搜索结果" onchange="toggleSelectAllItems(this.checked)"></th>
                 <th style="width:76px;">分类</th>
-                <th style="width:120px;">ID</th>
                 <th>名称</th>
                 <th style="width:140px;">持有数量</th>
                 <th style="width:68px;">操作</th>
@@ -356,16 +438,18 @@
     <div id="tab-roster" class="tab-panel hidden">
       <div class="card">
         <div class="filter-bar">
-          <input type="text" id="filterRoster" placeholder="搜索兵员名称或 ID..." style="width:260px;" oninput="renderRoster()">
+          <input type="text" id="filterRoster" placeholder="搜索兵员名称或 ID（支持简繁体）..." style="width:260px;" oninput="renderRoster()">
           <button class="primary" onclick="openAddUnitModal()">+ 新增兵员</button>
+          <button id="btnSelectAllRoster" onclick="toggleSelectAllRosterBtn()">全选</button>
+          <button class="danger" id="btnDelSelectedRoster" onclick="deleteSelectedRoster()" disabled>删除选中 (0)</button>
           <span id="rosterCount" class="muted"></span>
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
+                <th style="width:36px; text-align:center;"><input type="checkbox" id="rosterSelectAll" title="全选/取消当前搜索结果" onchange="toggleSelectAllRoster(this.checked)"></th>
                 <th>兵员名称</th>
-                <th style="width:120px;">ID</th>
                 <th style="width:80px;">等级</th>
                 <th style="width:110px;">当前经验</th>
                 <th style="width:90px;">极限技</th>
@@ -379,7 +463,40 @@
       </div>
     </div>
 
-    <!-- 5. 高级数据 -->
+    <!-- 5. 幻兵卡 -->
+    <div id="tab-vc" class="tab-panel hidden">
+      <div class="card">
+        <div class="filter-bar">
+          <input type="text" id="filterVc" placeholder="搜索幻兵卡名称或 ID（支持简繁体）..." style="width:260px;" oninput="renderVisionCards()">
+          <select id="filterVcMode" onchange="renderVisionCards()" style="width:auto;">
+            <option value="all">全部幻兵卡</option>
+            <option value="dup">仅看重复卡</option>
+            <option value="unequipped">仅看未装备</option>
+          </select>
+          <button id="btnSelectAllVc" onclick="toggleSelectAllVcBtn()">全选</button>
+          <button class="primary" id="btnDedupSelectedVc" onclick="dedupVisionCards()" disabled>去重选中 (0)</button>
+          <button class="danger" id="btnDelSelectedVc" onclick="deleteSelectedVisionCards()" disabled>删除选中 (0)</button>
+          <span id="vcCount" class="muted"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:36px; text-align:center;"><input type="checkbox" id="vcSelectAll" title="全选/取消当前搜索/筛选结果" onchange="toggleSelectAllVc(this.checked)"></th>
+                <th>幻兵卡名称</th>
+                <th style="width:80px;">强化等级</th>
+                <th style="width:90px;">累计经验</th>
+                <th style="width:150px;">状态</th>
+                <th style="width:68px;">操作</th>
+              </tr>
+            </thead>
+            <tbody id="vcBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. 高级数据 -->
     <div id="tab-raw" class="tab-panel hidden">
       <div class="card">
         <div class="filter-bar">
@@ -398,8 +515,18 @@
   <div class="modal">
     <h3>添加道具 / 能力 / 装备</h3>
     <div class="field">
-      <label>第 1 步：输入名称或 ID 搜索，点击下方结果选中</label>
-      <input type="text" id="addItemSearch" placeholder="例如：召喚券、聖劍、101000100..." oninput="searchItemDict()">
+      <label>第 1 步：输入名称或 ID 搜索，可多选或全选下方结果</label>
+      <input type="text" id="addItemSearch" placeholder="例如：召唤券、圣剑、101000100（支持简繁体）..." oninput="searchItemDict()">
+    </div>
+    <div id="addItemHitsBar" class="hits-bar hidden">
+      <label style="display:flex; align-items:center; gap:6px; cursor:pointer; margin:0; color:var(--text);">
+        <input type="checkbox" id="addItemHitsSelectAll" onchange="toggleSelectAllItemHits(this.checked)">
+        <span>全选搜索结果 (<span id="addItemHitsTotal">0</span>)</span>
+      </label>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span id="addItemHitsSelCount" class="muted">已选 0 项</span>
+        <button type="button" class="sm" onclick="clearItemHitsSelection()">清空</button>
+      </div>
     </div>
     <div id="addItemHits" class="search-hits hidden"></div>
     <div id="pickedItemBanner" class="picked-banner hidden"></div>
@@ -448,8 +575,18 @@
   <div class="modal">
     <h3>新增兵员</h3>
     <div class="field">
-      <label>第 1 步：输入兵员名称或 ID 搜索，点击下方结果选中</label>
-      <input type="text" id="addUnitSearch" placeholder="例如：拉斯韋爾、克勞德、906000105..." oninput="searchUnitDict()">
+      <label>第 1 步：输入兵员名称或 ID 搜索，可多选或全选下方结果</label>
+      <input type="text" id="addUnitSearch" placeholder="例如：拉斯韦尔、克劳德、906000105（支持简繁体）..." oninput="searchUnitDict()">
+    </div>
+    <div id="addUnitHitsBar" class="hits-bar hidden">
+      <label style="display:flex; align-items:center; gap:6px; cursor:pointer; margin:0; color:var(--text);">
+        <input type="checkbox" id="addUnitHitsSelectAll" onchange="toggleSelectAllUnitHits(this.checked)">
+        <span>全选搜索结果 (<span id="addUnitHitsTotal">0</span>)</span>
+      </label>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span id="addUnitHitsSelCount" class="muted">已选 0 名</span>
+        <button type="button" class="sm" onclick="clearUnitHitsSelection()">清空</button>
+      </div>
     </div>
     <div id="addUnitHits" class="search-hits hidden"></div>
     <div id="pickedUnitBanner" class="picked-banner hidden"></div>
@@ -461,7 +598,7 @@
       </div>
       <div class="field" style="justify-content:flex-end;">
         <label style="display:flex; align-items:center; gap:6px; cursor:pointer; color:var(--text); padding-bottom:6px;">
-          <input type="checkbox" id="addUnitFav" checked> 设为最爱（防误分解）
+          <input type="checkbox" id="addUnitFav" checked> 设为最爱
         </label>
       </div>
     </div>
@@ -506,8 +643,21 @@
   </div>
 </div>
 
+<!-- 通用内置提示 / 确认弹窗（替代浏览器原生弹窗） -->
+<div id="modalDialog" class="modal-bg hidden" style="z-index:80;">
+  <div class="modal" style="max-width:420px;">
+    <h3 id="dialogTitle" style="margin-bottom:10px;">提示</h3>
+    <div id="dialogMsg" style="font-size:13px; line-height:1.65; color:var(--text); white-space:pre-line; word-break:break-word;"></div>
+    <div class="quick-bar" style="justify-content:flex-end; margin-top:18px;">
+      <button id="dialogCancelBtn" onclick="resolveDialog(false)">取消</button>
+      <button id="dialogOkBtn" class="primary" onclick="resolveDialog(true)">确定</button>
+    </div>
+  </div>
+</div>
+<div id="uiToast" class="ui-toast hidden"></div>
+
 <div class="status-bar">
-  <span id="statusText">就绪：请点击或拖入游戏导出的存档文件</span>
+  <span id="statusText"><span id="statusInner">就绪：请点击或拖入游戏导出的存档文件</span></span>
   <span id="fileMeta"></span>
 </div>
 
@@ -567,17 +717,17 @@ function sha256Hex(bytes) {
 const CUR_KEYS = [
   ["lapis_free", "免费宝石"],
   ["lapis_paid", "付费宝石"],
-  ["gil", "GIL"],
+  ["gil", "金币 (GIL)"],
   ["friend_point", "羁绊点数"]
 ];
 const RANK_KEYS = [
-  ["level", "RANK"],
-  ["exp", "RANK EXP"],
+  ["level", "玩家等级 (RANK)"],
+  ["exp", "等级经验 (RANK EXP)"],
   ["nrg", "体力"]
 ];
 const BANK_LABELS = [
-  ["XeRVw3s2", "持有 EXP（等级UP）"],
-  ["jWS57HG3", "LB 熟练度（LB等级UP）"],
+  ["XeRVw3s2", "持有经验 (EXP 升级用)"],
+  ["jWS57HG3", "极限技熟练度 (LB 升级用)"],
   ["LD4UJaf0", "强化HP 素材（罐）"],
   ["ui34MYgo", "强化MP 素材（罐）"],
   ["5sNq90o6", "强化攻击 素材（罐）"],
@@ -600,14 +750,80 @@ let manifestName = "";
 let manifestObj = null;
 let lastBlobUrl = null;
 let addItemTypeManual = false;
-let names = { items: {}, equipment: {}, materia: {}, units: {} };
+let names = { items: {}, equipment: {}, materia: {}, units: {}, vision_cards: {} };
 
 let lastItemHits = [];
 let lastUnitHits = [];
 let itemsShowAll = false;
 let lastItemsFilter = "";
+let selectedItemKeys = new Set();
+let filteredItemKeys = [];
+let lastItemAnchor = null;
+
 let rosterShowAll = false;
 let lastRosterFilter = "";
+let selectedRosterKeys = new Set();
+let filteredRosterKeys = [];
+let lastRosterAnchor = null;
+
+let vcShowAll = false;
+let lastVcFilter = "";
+let selectedVcIds = new Set();
+let filteredVcUids = [];
+let lastVcAnchor = null;
+
+let selectedItemHitMap = new Map();
+let orderedItemHitKeys = [];
+let lastItemHitAnchor = null;
+
+let selectedUnitHitMap = new Map();
+let orderedUnitHitKeys = [];
+let lastUnitHitAnchor = null;
+
+function applyRangeSelect(isShift, key, checked, orderedKeys, hasFn, addFn, delFn, prevAnchor) {
+  if (isShift && prevAnchor && prevAnchor !== key) {
+    const i1 = orderedKeys.indexOf(prevAnchor);
+    const i2 = orderedKeys.indexOf(key);
+    if (i1 >= 0 && i2 >= 0) {
+      const [lo, hi] = i1 < i2 ? [i1, i2] : [i2, i1];
+      for (let i = lo; i <= hi; i++) {
+        if (checked) addFn(orderedKeys[i]);
+        else delFn(orderedKeys[i]);
+      }
+      return key;
+    }
+  }
+  if (checked) addFn(key);
+  else delFn(key);
+  return key;
+}
+
+// 简繁体互通检索（支持输入繁体或简体搜索当前简体图鉴，也兼容旧版繁体图鉴）
+const T2S_FROM = "㑮㑯㑳㑶㒓㓄㓨㔋㖮㗲㗿㘉㘓㘔㘚㛝㜄㜏㜐㜗㜢㜷㞞㟺㠏㠣㢗㢝㥮㦎㦛㦞㨻㩋㩜㩳㩵㪎㯤㰙㵗㵾㶆㷍㷿㸇㹽㺏㺜㻶㿖㿗㿧䀉䀹䁪䁻䂎䃮䅐䅳䆉䉑䉙䉬䉲䉶䊭䊷䊺䋃䋔䋙䋚䋦䋹䋻䋼䋿䌈䌋䌖䌝䌟䌥䌰䍤䍦䍽䎙䎱䓣䕤䕳䖅䗅䗿䙔䙡䙱䚩䛄䛳䜀䜖䝭䝻䝼䞈䞋䞓䟃䟆䟐䠆䠱䡐䡩䡵䢨䤤䥄䥇䥑䥕䥗䥩䥯䥱䦘䦛䦟䦯䦳䧢䪊䪏䪗䪘䪴䪾䫀䫂䫟䫴䫶䫻䫾䬓䬘䬝䬞䬧䭀䭃䭑䭔䭿䮄䮝䮞䮠䮫䮰䮳䮾䯀䯤䰾䱀䱁䱙䱧䱬䱰䱷䱸䱽䲁䲅䲖䲘䲰䳜䳢䳤䳧䳫䴉䴋䴬䴱䴴䴽䵳䵴䶕䶲丟並乾亂亙亞佇佈佔併來侖侶侷俁係俓俔俠俥俬倀倆倈倉個們倖倫倲偉偑側偵偽傌傑傖傘備傢傭傯傳傴債傷傾僂僅僉僑僕僞僤僥僨僱價儀儁儂億儈儉儎儐儔儕儘償儣優儭儲儷儸儺儻儼兇兌兒兗內兩冊冑冪凈凍凙凜凱別刪剄則剋剎剗剛剝剮剴創剷剾劃劇劉劊劌劍劏劑劚勁勑動務勛勝勞勢勣勩勱勳勵勸勻匭匯匱區協卹卻卽厙厠厤厭厲厴參叄叢吒吳吶呂咼員哯唄唓唸問啓啞啟啢喎喚喪喫喬單喲嗆嗇嗊嗎嗚嗩嗰嗶嗹嘆嘍嘓嘔嘖嘗嘜嘩嘪嘮嘯嘰嘳嘵嘸嘺嘽噁噅噓噚噝噞噠噥噦噯噲噴噸噹嚀嚇嚌嚐嚕嚙嚛嚥嚦嚧嚨嚮嚲嚳嚴嚶嚽囀囁囂囃囅囈囉囌囑囒囪圇國圍園圓圖團圞垻埡埨埬埰執堅堊堖堚堝堯報場塊塋塏塒塗塚塢塤塵塸塹塿墊墜墠墮墰墲墳墶墻墾壇壈壋壎壓壗壘壙壚壜壞壟壠壢壣壩壪壯壺壼壽夠夢夥夾奐奧奩奪奬奮奼妝姍姦娙娛婁婡婦婭媈媧媯媰媼媽嫋嫗嫵嫺嫻嫿嬀嬃嬇嬈嬋嬌嬙嬡嬣嬤嬦嬪嬰嬸嬻孃孄孆孇孋孌孎孫學孻孾孿宮寀寠寢實寧審寫寬寵寶將專尋對導尷屆屍屓屜屢層屨屩屬岡峯峴島峽崍崑崗崙崢崬嵐嵗嵼嵽嵾嶁嶄嶇嶈嶔嶗嶘嶠嶢嶧嶨嶮嶸嶹嶺嶼嶽巊巋巒巔巖巗巘巰巹帥師帳帶幀幃幓幗幘幝幟幣幩幫幬幹幾庫廁廂廄廈廎廕廚廝廞廟廠廡廢廣廧廩廬廳弒弔弳張強彃彄彆彈彌彎彔彙彠彥彫彲彿後徑從徠復徵徹徿恆恥悅悞悵悶悽惡惱惲惻愛愜愨愴愷愻愾慄態慍慘慚慟慣慤慪慫慮慳慶慺慼慾憂憊憐憑憒憖憚憢憤憫憮憲憶憸憹懀懇應懌懍懎懞懟懣懤懨懲懶懷懸懺懼懾戀戇戔戧戩戰戱戲戶拋挩挱挾捨捫捱捲掃掄掆掗掙掚掛採揀揚換揮揯損搖搗搵搶摋摐摑摜摟摯摳摶摺摻撈撊撏撐撓撝撟撣撥撧撫撲撳撻撾撿擁擄擇擊擋擓擔據擟擠擣擫擬擯擰擱擲擴擷擺擻擼擽擾攄攆攋攏攔攖攙攛攜攝攢攣攤攪攬敎敓敗敘敵數斂斃斅斆斕斬斷斸於旂旣昇時晉晛晝暈暉暐暘暢暫曄曆曇曉曊曏曖曠曥曨曬書會朥朧朮東枴柵柺査桱桿梔梖梘梜條梟梲棄棊棖棗棟棡棧棲棶椏椲楇楊楓楨業極榘榦榪榮榲榿構槍槓槤槧槨槫槮槳槶槼樁樂樅樑樓標樞樠樢樣樤樧樫樳樸樹樺樿橈橋機橢橫橯檁檉檔檜檟檢檣檭檮檯檳檵檸檻櫃櫅櫍櫓櫚櫛櫝櫞櫟櫠櫥櫧櫨櫪櫫櫬櫱櫳櫸櫻欄欅欇權欍欏欐欑欒欓欖欘欞欽歎歐歟歡歲歷歸歿殘殞殢殤殨殫殭殮殯殰殲殺殻殼毀毆毊毿氂氈氌氣氫氬氭氳氾汎汙決沒沖況泝洩洶浹浿涇涗涼淒淚淥淨淩淪淵淶淺渙減渢渦測渾湊湋湞湧湯溈準溝溡溫溮溳溼滄滅滌滎滙滬滯滲滷滸滻滾滿漁漊漍漚漢漣漬漲漵漸漿潁潑潔潕潙潚潛潣潤潯潰潷潿澀澅澆澇澐澗澠澤澦澩澫澬澮澱澾濁濃濄濆濕濘濚濛濜濟濤濧濫濰濱濺濼濾濿瀂瀃瀅瀆瀇瀉瀋瀏瀕瀘瀝瀟瀠瀦瀧瀨瀰瀲瀾灃灄灍灑灒灕灘灙灝灡灣灤灧灩災為烏烴無煇煉煒煙煢煥煩煬煱熂熅熉熌熒熓熗熚熡熰熱熲熾燀燁燈燉燒燖燙燜營燦燬燭燴燶燻燼燾爃爄爇爍爐爖爛爥爧爭爲爺爾牀牆牘牽犖犛犞犢犧狀狹狽猌猙猶猻獁獃獄獅獊獎獨獩獪獫獮獰獱獲獵獷獸獺獻獼玀玁珼現琱琺琿瑋瑒瑣瑤瑩瑪瑲瑻瑽璉璊璕璗璝璡璣璦璫璯環璵璸璼璽璾璿瓄瓅瓊瓏瓔瓕瓚瓛甌甕產産甦甯畝畢畫異畵當畼疇疊痙痠痮痾瘂瘋瘍瘓瘞瘡瘧瘮瘱瘲瘺瘻療癆癇癉癐癒癘癟癡癢癤癥癧癩癬癭癮癰癱癲發皁皚皟皰皸皺盃盜盞盡監盤盧盨盪眝眞眥眾睍睏睜睞瞘瞜瞞瞤瞶瞼矇矉矑矓矚矯硃硜硤硨硯碕碙碩碭碸確碼碽磑磚磠磣磧磯磽磾礄礆礎礐礒礙礦礪礫礬礮礱祕祿禍禎禕禡禦禪禮禰禱禿秈稅稈稏稜稟種稱穀穇穌積穎穠穡穢穩穫穭窩窪窮窯窵窶窺竄竅竇竈竊竚竪竱競筆筍筧筴箇箋箏節範築篋篔篘篠篢篤篩篳篸簀簂簍簑簞簡簢簣簫簹簽簾籃籅籋籌籔籙籛籜籟籠籤籩籪籬籮籲粵糉糝糞糧糰糲糴糶糹糺糾紀紂紃約紅紆紇紈紉紋納紐紓純紕紖紗紘紙級紛紜紝紞紟紡紬紮細紱紲紳紵紹紺紼紿絀絁終絃組絅絆絍絎結絕絙絛絝絞絡絢絥給絧絨絪絰統絲絳絶絹絺綀綁綃綄綆綇綈綉綋綌綎綏綐綑經綖綜綝綞綟綠綡綢綣綧綪綫綬維綯綰綱網綳綴綵綸綹綺綻綽綾綿緄緇緊緋緍緑緒緓緔緗緘緙線緝緞緟締緡緣緤緦編緩緬緮緯緰緱緲練緶緷緸緹緻緼縈縉縊縋縍縎縐縑縕縗縛縝縞縟縣縧縫縬縭縮縯縰縱縲縳縴縵縶縷縸縹縺總績繂繃繅繆繈繏繐繒繓織繕繚繞繟繡繢繨繩繪繫繬繭繮繯繰繳繶繷繸繹繻繼繽繾繿纁纆纇纈纊續纍纏纓纔纕纖纗纘纚纜缽罃罈罌罎罰罵罷羅羆羈羋羣羥羨義羵羶習翫翬翹翽耬耮聖聞聯聰聲聳聵聶職聹聻聽聾肅脅脈脛脣脥脩脫脹腎腖腡腦腪腫腳腸膃膕膚膞膠膢膩膹膽膾膿臉臍臏臗臘臚臟臠臢臥臨臺與興舉舊舘艙艣艤艦艫艱艷芻苧茲荊莊莖莢莧菕華菴菸萇萊萬萴萵葉葒葝葤葦葯葷蒍蒐蒓蒔蒕蒞蒭蒼蓀蓆蓋蓧蓮蓯蓴蓽蔄蔔蔘蔞蔣蔥蔦蔭蔯蔿蕁蕆蕎蕒蕓蕕蕘蕝蕢蕩蕪蕭蕳蕷蕽薀薆薈薊薌薑薔薘薟薦薩薳薴薵薹薺藍藎藝藥藪藭藴藶藷藹藺蘀蘄蘆蘇蘊蘋蘚蘞蘟蘢蘭蘺蘿虆虉處虛虜號虧虯蛺蛻蜆蝀蝕蝟蝦蝨蝸螄螞螢螮螻螿蟂蟄蟈蟎蟘蟜蟣蟬蟯蟲蟳蟶蟻蠀蠁蠅蠆蠍蠐蠑蠔蠙蠟蠣蠦蠨蠱蠶蠻蠾衆衊術衕衚衛衝袞裊裏補裝裡製複褌褘褲褳褸褻襀襇襉襏襓襖襗襘襝襠襤襪襬襯襰襲襴襵覈見覎規覓視覘覛覡覥覦親覬覯覲覷覹覺覼覽覿觀觴觶觸訁訂訃計訊訌討訏訐訑訒訓訕訖託記訛訜訝訞訟訢訣訥訨訩訪設許訴訶診註証詀詁詆詊詎詐詑詒詓詔評詖詗詘詛詝詞詠詡詢詣試詩詪詫詬詭詮詰話該詳詵詷詼詿誂誄誅誆誇誋誌認誑誒誕誘誚語誠誡誣誤誥誦誨說誫説誰課誳誴誶誷誹誺誼誾調諂諄談諉請諍諏諑諒諓論諗諛諜諝諞諟諡諢諣諤諥諦諧諫諭諮諯諰諱諲諳諴諶諷諸諺諼諾謀謁謂謄謅謆謉謊謎謏謐謔謖謗謙謚講謝謠謡謨謫謬謭謯謱謳謸謹謾譁譂譅譆證譊譎譏譑譓譖識譙譚譜譞譟譨譫譭譯議譴護譸譽譾讀讅變讋讌讎讒讓讕讖讚讜讞豈豎豐豔豬豵豶貓貗貙貝貞貟負財貢貧貨販貪貫責貯貰貲貳貴貶買貸貺費貼貽貿賀賁賂賃賄賅資賈賊賑賒賓賕賙賚賜賝賞賟賠賡賢賣賤賦賧質賫賬賭賰賴賵賺賻購賽賾贃贄贅贇贈贉贊贋贍贏贐贑贓贔贖贗贚贛贜赬趕趙趨趲跡踐踰踴蹌蹔蹕蹟蹠蹣蹤蹳蹺蹻躂躉躊躋躍躎躑躒躓躕躘躚躝躡躥躦躪軀軉車軋軌軍軏軑軒軔軕軗軛軜軝軟軤軨軫軬軲軷軸軹軺軻軼軾軿較輄輅輇輈載輊輋輒輓輔輕輖輗輛輜輝輞輟輢輥輦輨輩輪輬輮輯輳輶輷輸輻輼輾輿轀轂轄轅轆轇轉轊轍轎轐轔轗轟轠轡轢轣轤辦辭辮辯農迴逕這連週進遊運過達違遙遜遞遠遡適遱遲遷選遺遼邁還邇邊邏邐郟郵鄆鄉鄒鄔鄖鄟鄧鄩鄭鄰鄲鄳鄴鄶鄺酇酈醃醖醜醞醟醣醫醬醱醲醶釀釁釃釅釋釐釒釓釔釕釗釘釙釚針釟釣釤釦釧釨釩釲釳釴釵釷釹釺釾釿鈀鈁鈃鈄鈅鈆鈇鈈鈉鈋鈍鈎鈐鈑鈒鈔鈕鈖鈗鈛鈞鈠鈡鈣鈥鈦鈧鈮鈯鈰鈲鈳鈴鈷鈸鈹鈺鈽鈾鈿鉀鉁鉅鉆鉈鉉鉊鉋鉍鉑鉔鉕鉗鉚鉛鉝鉞鉠鉢鉤鉥鉦鉧鉬鉭鉮鉳鉶鉷鉸鉺鉻鉽鉾鉿銀銁銂銃銅銈銊銍銏銑銓銖銘銚銛銜銠銣銥銦銨銩銪銫銬銱銳銶銷銹銻銼鋁鋂鋃鋅鋇鋉鋌鋏鋐鋒鋗鋙鋝鋟鋠鋣鋤鋥鋦鋨鋩鋪鋭鋮鋯鋰鋱鋶鋸鋹鋼錀錁錂錄錆錇錈錏錐錒錕錘錙錚錛錜錝錞錟錠錡錢錤錥錦錨錩錫錮錯録錳錶錸錼錽鍀鍁鍃鍄鍅鍆鍇鍈鍉鍊鍋鍍鍒鍔鍘鍚鍛鍠鍤鍥鍩鍬鍭鍮鍰鍵鍶鍺鍼鍾鎂鎄鎇鎈鎊鎌鎍鎓鎔鎖鎘鎙鎚鎛鎝鎞鎡鎢鎣鎦鎧鎩鎪鎬鎭鎮鎯鎰鎲鎳鎵鎶鎷鎸鎿鏃鏆鏇鏈鏉鏌鏍鏏鏐鏑鏗鏘鏚鏜鏝鏞鏟鏡鏢鏤鏥鏦鏨鏰鏵鏷鏹鏺鏻鏽鏾鐃鐄鐇鐈鐋鐍鐎鐏鐐鐒鐓鐔鐘鐙鐝鐠鐥鐦鐧鐨鐩鐪鐫鐮鐯鐲鐳鐵鐶鐸鐺鐼鐽鐿鑀鑄鑉鑊鑌鑑鑒鑔鑕鑞鑠鑣鑥鑪鑭鑰鑱鑲鑴鑷鑹鑼鑽鑾鑿钁钂長門閂閃閆閈閉開閌閍閎閏閐閑閒間閔閗閘閝閞閡閣閤閥閨閩閫閬閭閱閲閵閶閹閻閼閽閾閿闃闆闇闈闉闊闋闌闍闐闑闒闓闔闕闖關闞闠闡闢闤闥陘陝陞陣陰陳陸陽隉隊階隑隕際隤隨險隮隯隱隴隸隻雋雖雙雛雜雞離難雲電霑霢霣霧霼霽靂靄靆靈靉靚靜靝靦靧靨鞏鞝鞦鞽鞾韁韃韆韉韋韌韍韓韙韚韛韜韝韞韠韻響頁頂頃項順頇須頊頌頍頎頏預頑頒頓頔頗領頜頠頡頤頦頫頭頮頰頲頴頵頷頸頹頻頽顂顃顅顆題額顎顏顒顓顔顗願顙顛類顢顣顥顧顫顬顯顰顱顳顴風颭颮颯颰颱颳颶颷颸颺颻颼颾飀飄飆飈飋飛飠飢飣飥飦飩飪飫飭飯飱飲飴飵飶飼飽飾飿餃餄餅餈餉養餌餎餏餑餒餓餔餕餖餗餘餚餛餜餞餡餦餧館餪餫餬餭餱餳餵餶餷餸餺餼餾餿饁饃饅饈饉饊饋饌饑饒饗饘饜饞饟饠饢馬馭馮馯馱馳馴馹馼駁駃駉駊駎駐駑駒駓駔駕駘駙駚駛駝駞駟駡駢駤駧駩駪駫駭駰駱駶駸駻駼駿騁騂騃騄騅騉騊騌騍騎騏騑騔騖騙騚騜騝騞騟騠騤騧騪騫騭騮騰騱騴騵騶騷騸騻騼騾驀驁驂驃驄驅驊驋驌驍驎驏驓驕驗驙驚驛驟驢驤驥驦驨驪驫骯髏髒體髕髖髮鬆鬍鬖鬚鬠鬢鬥鬧鬨鬩鬮鬱鬹魎魘魚魛魟魢魥魦魨魯魴魵魷魺魽鮀鮁鮃鮄鮅鮆鮈鮊鮋鮍鮎鮐鮑鮒鮓鮚鮜鮝鮞鮟鮠鮡鮣鮤鮦鮪鮫鮭鮮鮯鮰鮳鮵鮶鮸鮺鮿鯀鯁鯄鯆鯇鯉鯊鯒鯔鯕鯖鯗鯛鯝鯞鯡鯢鯤鯧鯨鯪鯫鯬鯰鯱鯴鯶鯷鯻鯽鯾鯿鰁鰂鰃鰆鰈鰉鰊鰋鰌鰍鰏鰐鰑鰒鰓鰕鰛鰜鰟鰠鰣鰤鰥鰦鰧鰨鰩鰫鰭鰮鰱鰲鰳鰵鰶鰷鰹鰺鰻鰼鰽鰾鱀鱂鱄鱅鱆鱇鱈鱉鱊鱒鱔鱖鱗鱘鱚鱝鱟鱠鱢鱣鱤鱧鱨鱭鱮鱯鱲鱷鱸鱺鳥鳧鳩鳬鳲鳳鳴鳶鳷鳼鳽鳾鴀鴃鴅鴆鴇鴉鴐鴒鴔鴕鴗鴛鴜鴝鴞鴟鴣鴥鴦鴨鴮鴯鴰鴲鴳鴴鴷鴻鴽鴿鵁鵂鵃鵊鵏鵐鵑鵒鵓鵚鵜鵝鵟鵠鵡鵧鵩鵪鵫鵬鵮鵯鵰鵲鵷鵾鶄鶇鶉鶊鶌鶒鶓鶖鶗鶘鶚鶠鶡鶥鶦鶩鶪鶬鶭鶯鶰鶱鶲鶴鶹鶺鶻鶼鶿鷀鷁鷂鷄鷅鷉鷊鷐鷓鷔鷖鷗鷙鷚鷟鷣鷤鷥鷦鷨鷩鷫鷭鷯鷲鷳鷴鷷鷸鷹鷺鷽鷿鸂鸇鸊鸋鸌鸏鸑鸕鸗鸘鸚鸛鸝鸞鹵鹹鹺鹼鹽麗麥麨麩麪麫麬麯麲麳麴麵麷麼麽黃黌點黨黲黴黶黷黽黿鼂鼉鼕鼴齊齋齎齏齒齔齕齗齘齙齜齟齠齡齣齦齧齩齪齬齭齮齯齰齲齴齶齷齼齾龍龎龐龑龓龔龕龜龭龯鿁鿓𠁞𠌥𠏢𠐊𠗣𠞆𠠎𠬙𠽃𠿕𡂡𡃄𡃕𡃤𡄔𡄣𡅏𡅯𡑍𡑭𡓁𡓾𡔖𡞵𡟫𡠹𡢃𡮉𡮣𡳳𡸗𡹬𡻕𡽗𡾱𡿖𢍰𢠼𢣐𢣚𢣭𢤩𢤱𢤿𢯷𢶒𢶫𢷮𢹿𢺳𣈶𣋋𣍐𣙎𣜬𣝕𣞻𣠩𣠲𣯩𣯴𣯶𣽏𣾷𣿉𤁣𤄷𤅶𤑳𤑹𤒎𤒻𤓌𤓎𤓩𤘀𤛮𤛱𤜆𤠮𤢟𤢻𤩂𤪺𤫩𤬅𤳷𤳸𤷃𤸫𤺔𥊝𥌃𥏝𥕥𥖅𥖲𥗇𥗽𥜐𥜰𥞵𥢢𥢶𥢷𥨐𥪂𥯤𥴨𥴼𥵃𥵊𥶽𥸠𥻦𥼽𥽖𥾯𥿊𦀖𦂅𦃄𦃩𦅇𦅈𦆲𦒀𦔖𦘧𦟼𦠅𦡝𦢈𦣎𦧺𦪙𦪽𦱌𦾟𧎈𧒯𧔥𧕟𧜗𧜵𧝞𧞫𧟀𧡴𧢄𧦝𧦧𧩕𧩙𧩼𧫝𧬤𧭈𧭹𧳟𧵳𧶔𧶧𧷎𧸘𧹈𧽯𨂐𨄣𨅍𨆪𨇁𨇞𨇤𨇰𨇽𨈊𨈌𨊰𨊸𨊻𨋢𨌈𨍰𨎌𨎮𨏠𨏥𨞺𨟊𨢿𨣈𨣞𨣧𨤻𨥛𨥟𨦫𨧀𨧜𨧰𨧱𨨏𨨛𨨢𨩰𨪕𨫒𨬖𨭆𨭎𨭖𨭸𨮂𨮳𨯅𨯟𨰃𨰋𨰥𨰲𨲳𨳑𨳕𨴗𨴹𨵩𨵸𨶀𨶏𨶮𨶲𨷲𨼳𨽏𩀨𩅙𩎖𩎢𩏂𩏠𩏪𩏷𩑔𩒎𩓣𩓥𩔑𩔳𩖰𩗀𩗓𩗴𩘀𩘝𩘹𩘺𩙈𩚛𩚥𩚩𩚵𩛆𩛌𩛡𩛩𩜇𩜦𩜵𩝔𩝽𩞄𩞦𩞯𩟐𩟗𩠴𩡣𩡺𩢡𩢴𩢸𩢾𩣏𩣑𩣫𩣵𩣺𩤊𩤙𩤲𩤸𩥄𩥇𩥉𩥑𩦠𩧆𩭙𩯁𩯳𩰀𩰹𩳤𩴵𩵦𩵩𩵹𩶁𩶘𩶰𩶱𩷰𩸃𩸄𩸡𩸦𩻗𩻬𩻮𩼶𩽇𩿅𩿤𩿪𪀖𪀦𪀾𪁈𪁖𪂆𪃍𪃏𪃒𪃧𪄆𪄕𪅂𪆷𪇳𪈼𪉸𪋿𪌭𪍠𪓰𪔵𪘀𪘯𪙏𪟖𪷓𫒡𫜦幺擡檐潨痹着睾砲妳";
+const T2S_TO   = "𫝈㑔㑇㐹𠉂𪠟刾𪟎𪠵𠵾𪡛𠰱𪢌𫬐㘎𫝦㚯㛣𫝧𡞋𡞱𡝠𪨊𪩇㟆𫵷𪪑𢋈㤘𢛯𢗓𪫷𪮃𪮋㨫㧐擜𪯋𣘐𣗙𣳆𪷍𫞛𤆢𤈷𤎺𫞣𤠋𪺻𪼋𪽮𤻊𤽯𥁢𥅴𥇢䀥𥎝鿎𫀨𫀬𫁂𫁲𥬀𫂈𥮜𫁷𥺅䌶𫄚𫄜𫄞䌺䌻𫄩䌿䌾𫄮𦈓𦈖𦈘𦈜𦈟𦈞𦈠𦈙𫅅䍠𦍠𫅭䎬𬜯𫟕𦰴𫟑𫊪𧉞𫋲䙌𧜭𫌯𫍠𫍫䜧𫟢𫎧𧹕䞍𧹑𫎪𫎭𫎺𫎳𫎱𫏃𨅛𫟤𫟥𫟦𨑹𫟺𫠀䦂鿏𬭯𫔋𨱖𫔆䥾𨸄䦶䦷𫔵𨷿𨸟𫖅𩏼𩐀𩏿𫖫𫖬𫖱𫖰𫖲𩖗𫖺𫗇𫠈𫗊𩙮𩙯𩙧𫗟𩠇𩠈𫗱𫗰𩧭𫠊𩧰𩨁𩧿𩨇𫘮𩨏𩧪䯅𩩈鲃𫚐𫚏𩾈𫚠𩾊𩾋䲣𫠑䲝鳚𫚜𩾂鳤𪉂𫛬𫛰𫛮𫛺𫛼鹮𫜅𪎈𫜒𪎋𫜔𪑅𫜙𫜨𫜳丢并干乱亘亚伫布占并来仑侣局俣系𠇹伣侠伡私伥俩俫仓个们幸伦㑈伟㐽侧侦伪㐷杰伧伞备家佣偬传伛债伤倾偻仅佥侨仆伪𫢸侥偾雇价仪俊侬亿侩俭傤傧俦侪尽偿𠆲优𠋆储俪㑩傩傥俨凶兑儿兖内两册胄幂净冻𪞝凛凯别删刭则克刹刬刚剥剐剀创铲𠛅划剧刘刽刿剑㓥剂㔉劲𠡠动务勋胜劳势𪟝勚劢勋励劝匀匦汇匮区协恤却即厍厕历厌厉厣参叁丛咤吴呐吕呙员𠯟呗𪠳念问启哑启唡㖞唤丧吃乔单哟呛啬唝吗呜唢𠮶哔𪡏叹喽啯呕啧尝唛哗𪡃唠啸叽𪡞哓呒𪡀啴恶𠯠嘘㖊咝𪡋哒哝哕嗳哙喷吨当咛吓哜尝噜啮𪠸咽呖𠰷咙向亸喾严嘤𪢕啭嗫嚣𠱞冁呓啰苏嘱𪢠囱囵国围园圆图团𪢮坝垭𫭢𪣆采执坚垩垴𪣒埚尧报场块茔垲埘涂冢坞埙尘𫭟堑𪣻垫坠𫮃堕坛𪢸坟垯墙垦坛𡒄垱埙压𡋤垒圹垆坛坏垄垅坜𪤚坝塆壮壶壸寿够梦伙夹奂奥奁夺奖奋姹妆姗奸𫰛娱娄𫝫妇娅𫝨娲妫㛀媪妈袅妪妩娴娴婳妫媭𫝬娆婵娇嫱嫒𪥰嬷𫝩嫔婴婶𪥿娘𫝮𫝭𪥫㛤娈𡠟孙学𡥧𪧀孪宫采𪧘寝实宁审写宽宠宝将专寻对导尴届尸屃屉屡层屦𪨗属冈峰岘岛峡崃昆岗仑峥岽岚岁𡶴𫶇㟥嵝崭岖𡺃嵚崂𡺄峤峣峄峃崄嵘𫝵岭屿岳𪩎岿峦巅岩𪨷𪩘巯卺帅师帐带帧帏㡎帼帻𪩷帜币𪩸帮帱干几库厕厢厩厦庼荫厨厮𫷷庙厂庑废广𪪞廪庐厅弑吊弪张强𪪼𫸩别弹弥弯录汇彟彦雕彨佛后径从徕复征彻𪫌恒耻悦悮怅闷凄恶恼恽恻爱惬悫怆恺𢙏忾栗态愠惨惭恸惯悫怄怂虑悭庆㥪戚欲忧惫怜凭愦慭惮𢙒愤悯怃宪忆𪫺𢙐𢙓恳应怿懔𢠁蒙怼懑㤽恹惩懒怀悬忏惧慑恋戆戋戗戬战戯戏户抛捝挲挟舍扪挨卷扫抡㧏挜挣𪭵挂采拣扬换挥搄损摇捣揾抢𢫬𪭢掴掼搂挚抠抟折掺捞𪭾挦撑挠㧑挢掸拨𪮖抚扑揿挞挝捡拥掳择击挡㧟担据𪭧挤捣𢬍拟摈拧搁掷扩撷摆擞撸㧰扰摅撵𪮶拢拦撄搀撺携摄攒挛摊搅揽教敚败叙敌数敛毙𢽾敩斓斩断𣃁于旗既升时晋𬀪昼晕晖𬀩旸畅暂晔历昙晓𪰶向暧旷𣆐昽晒书会𦛨胧术东拐栅拐查𣐕杆栀𪱷枧𬂩条枭棁弃棋枨枣栋㭎栈栖梾桠㭏𣒌杨枫桢业极矩干杩荣榅桤构枪杠梿椠椁𣏢椮桨椢椝桩乐枞梁楼标枢𣗊㭤样𣔌榝㭴桪朴树桦椫桡桥机椭横𣓿檩柽档桧槚检樯𣘴梼台槟𪲛柠槛柜𪲎𬃊橹榈栉椟橼栎𪲮橱槠栌枥橥榇蘖栊榉樱栏榉𪳍权𣐤椤𪲔𪴙栾𣗋榄𣚚棂钦叹欧欤欢岁历归殁残殒𣨼殇㱮殚僵殓殡㱩歼杀壳壳毁殴𪵑毵牦毡氇气氢氩𣱝氲泛泛污决没冲况溯泄汹浃𬇙泾涚凉凄泪渌净凌沦渊涞浅涣减沨涡测浑凑𣲗浈涌汤沩准沟𪶄温浉涢湿沧灭涤荥汇沪滞渗卤浒浐滚满渔溇𬇹沤汉涟渍涨溆渐浆颍泼洁𣲘沩㴋潜𫞗润浔溃滗涠涩𣶩浇涝沄涧渑泽滪泶𬇕𫞚浍淀㳠浊浓㳡𣸣湿泞溁蒙浕济涛㳔滥潍滨溅泺滤𪵱澛𣽷滢渎㲿泻沈浏濒泸沥潇潆潴泷濑弥潋澜沣滠𫞝洒𪷽漓滩𣺼灏㳕湾滦滟滟灾为乌烃无𪸩炼炜烟茕焕烦炀㶽𪸕煴𤈶𤇄荧𤆡炝𤇹𤋏𬉼热颎炽𬊤烨灯炖烧𬊈烫焖营灿毁烛烩㶶熏烬焘𫞡𤇃𦶟烁炉𤇭烂𪹳𫞠争为爷尔床墙牍牵荦牦𪺭犊牺状狭狈𪺽狰犹狲犸呆狱狮𪺷奖独𤞃狯猃狝狞㺍获猎犷兽獭献猕猡𤞤𫞥现雕珐珲玮玚琐瑶莹玛玱𪻲𪻐琏𫞩𬍤𬍡𪻺琎玑瑷珰㻅环玙瑸𫞨玺𫞦璇𪻨𬍛琼珑璎𤦀瓒𤩽瓯瓮产产苏宁亩毕画异画当𪽈畴叠痉酸𪽪疴痖疯疡痪瘗疮疟瘆𪽷疭瘘瘘疗痨痫瘅𤶊愈疠瘪痴痒疖症疬癞癣瘿瘾痈瘫癫发皂皑𤾀疱皲皱杯盗盏尽监盘卢𪾔荡𪾣真眦众𪾢困睁睐眍䁖瞒𥆧瞆睑蒙𪾸𪾦眬瞩矫朱硁硖砗砚埼𥐻硕砀砜确码䂵硙砖硵碜碛矶硗䃅硚硷础𬒈𥐟碍矿砺砾矾𪿫砻秘禄祸祯祎祃御禅礼祢祷秃籼税秆䅉棱禀种称谷䅟稣积颖秾穑秽稳获穞窝洼穷窑窎窭窥窜窍窦灶窃𥩟竖𫁟竞笔笋笕䇲个笺筝节范筑箧筼𥬠筿𬕂笃筛筚𥮾箦𫂆篓蓑箪简𫂃篑箫筜签帘篮𥫣𥬞筹䉤箓篯箨籁笼签笾簖篱箩吁粤粽糁粪粮团粝籴粜纟𫄙纠纪纣𬘓约红纡纥纨纫纹纳纽纾纯纰纼纱纮纸级纷纭纴𬘘𫄛纺䌷扎细绂绁绅纻绍绀绋绐绌𫄟终弦组䌹绊𫟃绗结绝𫄠绦绔绞络绚𫄢给𫄡绒𬘡绖统丝绛绝绢𫄨𦈌绑绡𬘫绠𦈋绨绣𫟄绤𬘩绥䌼捆经𫄧综𬘭缍𫄫绿𫟅绸绻𬘯𬘬线绶维绹绾纲网绷缀彩纶绺绮绽绰绫绵绲缁紧绯𦈏绿绪绬绱缃缄缂线缉缎𫟆缔缗缘𫄬缌编缓缅𫄭纬𦈕缑缈练缏𦈉𦈑缇致缊萦缙缢缒𫄰𦈔绉缣缊缞缚缜缟缛县绦缝𦈚缡缩𬙂𫄳纵缧䌸纤缦絷缕𫄲缥𦈐总绩𫄴绷缫缪𫄶𦈝𰬸缯𦈛织缮缭绕𦈎绣缋𫄤绳绘系𫄱茧缰缳缲缴𫄷𫄣䍁绎𦈡继缤缱䍀𫄸𬙊颣缬纩续累缠缨才𬙋纤𫄹缵𫄥缆钵䓨坛罂坛罚骂罢罗罴羁芈群羟羡义𫅗膻习玩翚翘翙耧耢圣闻联聪声耸聩聂职聍𫆏听聋肃胁脉胫唇𣍰修脱胀肾胨脶脑𣍯肿脚肠腽腘肤䏝胶𦝼腻𪱥胆脍脓脸脐膑𣎑腊胪脏脔臜卧临台与兴举旧馆舱𫇛舣舰舻艰艳刍苎兹荆庄茎荚苋𰰨华庵烟苌莱万荝莴叶荭𫈎荮苇药荤𫇭搜莼莳蒀莅𫇴苍荪席盖𦰏莲苁莼荜𬜬卜参蒌蒋葱茑荫𫈟𫇭荨蒇荞荬芸莸荛𫈵蒉荡芜萧𫈉蓣𫇽蕰𫉁荟蓟芗姜蔷荙莶荐萨䓕苎䓓苔荠蓝荩艺药薮䓖蕴苈𫉄蔼蔺萚蕲芦苏蕴苹藓蔹𦻕茏兰蓠萝蔂𬟁处虚虏号亏虬蛱蜕蚬𬟽蚀猬虾虱蜗蛳蚂萤䗖蝼螀𫋇蛰蝈螨𫋌𫊸虮蝉蛲虫𫊻蛏蚁𧏗蚃蝇虿蝎蛴蝾蚝𧏖蜡蛎𫊮蟏蛊蚕蛮𧑏众蔑术同胡卫冲衮袅里补装里制复裈袆裤裢褛亵𫌀裥裥袯𫋹袄𫋷𫋻裣裆褴袜摆衬𧝝袭襕𫌇核见觃规觅视觇𫌪觋觍觎亲觊觏觐觑𫌭觉𫌨览觌观觞觯触讠订讣计讯讧讨𬣙讦𫍙讱训讪讫托记讹𫍛讶𫍚讼䜣诀讷𫟞讻访设许诉诃诊注证𧮪诂诋𫟟讵诈𫍡诒𫍜诏评诐诇诎诅𬣞词咏诩询诣试诗𬣳诧诟诡诠诘话该详诜𫍣诙诖𫍥诔诛诓夸𫍪志认诳诶诞诱诮语诚诫诬误诰诵诲说𫍨说谁课𫍮𫟡谇𫍬诽𫍧谊訚调谄谆谈诿请诤诹诼谅𬣡论谂谀谍谞谝𬤊谥诨𫍩谔𫍳谛谐谏谕咨𫍱𫍰讳𬤇谙𫍯谌讽诸谚谖诺谋谒谓誊诌𫍸𫍷谎谜𫍲谧谑谡谤谦谥讲谢谣谣谟谪谬谫𫍹𫍴讴𫍵谨谩哗𫟠𰶎𫍻证𫍢谲讥𫍤𬤝谮识谯谭谱𫍽噪𫍦谵毁译议谴护诪誉谫读谉变詟䜩雠谗让谰谶赞谠谳岂竖丰艳猪𫎆豮猫𫎌䝙贝贞贠负财贡贫货贩贪贯责贮贳赀贰贵贬买贷贶费贴贻贸贺贲赂赁贿赅资贾贼赈赊宾赇赒赉赐𫎩赏𧹖赔赓贤卖贱赋赕质赍账赌䞐赖赗赚赙购赛赜𧹗贽赘赟赠𫎫赞赝赡赢赆𫎬赃赑赎赝𫎦赣赃赪赶赵趋趱迹践逾踊跄𫏐跸迹跖蹒踪𫏆跷𫏋跶趸踌跻跃䟢踯跞踬蹰𨀁跹𨅬蹑蹿躜躏躯𨉗车轧轨军𫐄轪轩轫𫐅𨐅轭𫐇𬨂软轷𫐉轸𫐊轱𫐈轴轵轺轲轶轼𫐌较𨐈辂辁辀载轾𪨶辄挽辅轻𫐏𫐐辆辎辉辋辍𫐎辊辇𫐑辈轮辌𫐓辑辏𬨎𫐒输辐辒辗舆辒毂辖辕辘𫐖转𫐕辙轿𫐗辚𫐘轰𫐙辔轹𫐆轳办辞辫辩农回迳这连周进游运过达违遥逊递远溯适𫐷迟迁选遗辽迈还迩边逻逦郏邮郓乡邹邬郧𫑘邓𬩽郑邻郸𫑡邺郐邝酂郦腌酝丑酝蒏糖医酱酦𬪩𫑷酿衅酾酽释厘钅钆钇钌钊钉钋𫟲针𫓥钓钐扣钏𫓦钒𫟳𨰿𬬩钗钍钕钎䥺𬬱钯钫钘钭钥𫓪𫓧钚钠𨱂钝钩钤钣钑钞钮𫟴𫟵𫓨钧𨱁钟钙钬钛钪铌𨱄铈𨱃钶铃钴钹铍钰钸铀钿钾𨱅巨钻铊铉𬬿铇铋铂𫓬钷钳铆铅𫟷钺𫓭钵钩𬬸钲𬭁钼钽𬬹锫铏𫟹铰铒铬𫟸𫓴铪银𫓲𫟻铳铜𫓯𫓰铚𫟶铣铨铢铭铫铦衔铑铷铱铟铵铥铕铯铐铞锐𨱇销锈锑锉铝𰾄锒锌钡𨱈铤铗𬭎锋𫓶铻锊锓𫓵铘锄锃锔锇铓铺锐铖锆锂铽锍锯𬬮钢𬬭锞𨱋录锖锫锩铔锥锕锟锤锱铮锛𫓻𫓽𬭚锬锭锜钱𫓹𫓾锦锚锠锡锢错录锰表铼镎𫓸锝锨锪𨱉钫钔锴锳𫔂炼锅镀𫔄锷铡钖锻锽锸锲锘锹𬭤𨱎锾键锶锗针钟镁锿镅𫟿镑镰𫔅𬭩镕锁镉𫔈锤镈𨱏𫔇镃钨蓥镏铠铩锼镐镇镇𨱍镒镋镍镓鿔𨰾镌镎镞𨱌旋链𨱒镆镙𬭬镠镝铿锵𬭭镗镘镛铲镜镖镂𫔊𫓩錾镚铧镤镪䥽𬭸锈𫔌铙𨱑𫔍𫓱铴𫔎𨱓𨱔镣铹镦镡钟镫镢镨䦅锎锏镄𬭼𫓺镌镰䦃镯镭铁镮铎铛𫔁𫟼镱𰾭铸𫠁镬镔鉴鉴镲锧镴铄镳镥𬬻镧钥镵镶𫔔镊镩锣钻銮凿镢镋长门闩闪闫闬闭开闶𨸂闳闰𨸃闲闲间闵𫔯闸𫠂𫔰阂阁合阀闺闽阃阆闾阅阅𫔴阊阉阎阏阍阈阌阒板暗闱𬮱阔阕阑阇阗𫔶阘闿阖阙闯关阚阓阐辟阛闼陉陕升阵阴陈陆阳陧队阶𬮿陨际𬯎随险𬯀陦隐陇隶只隽虽双雏杂鸡离难云电沾霡𫕥雾𪵣霁雳霭叇灵叆靓静靔腼𫖃靥巩绱秋鞒𫖇缰鞑千鞯韦韧韨韩韪𫠅𫖔韬鞲韫𫖒韵响页顶顷项顺顸须顼颂𫠆颀颃预顽颁顿𬱖颇领颌𬱟颉颐颏𫖯头颒颊颋颕𫖳颔颈颓频颓𩓋𩖖𫖶颗题额颚颜颙颛颜𫖮愿颡颠类颟𫖹颢顾颤颥显颦颅颞颧风飐飑飒𩙥台刮飓𩙪飔飏飖飕𩙫飗飘飙飚𫗋飞饣饥饤饦𫗞饨饪饫饬饭飧饮饴𫗢𫗣饲饱饰饳饺饸饼糍饷养饵饹饻饽馁饿𫗦馂饾𫗧余肴馄馃饯馅𫗠𫗪馆𫗬𫗥糊𫗮糇饧喂馉馇𩠌馎饩馏馊馌馍馒馐馑馓馈馔饥饶飨𫗴餍馋𫗵𫗩馕马驭冯𫘛驮驰驯驲𫘜驳𫘝𬳶𫘟𩧨驻驽驹𬳵驵驾骀驸𩧫驶驼𫘞驷骂骈𫘠𩧲𩧴𬳽𫘡骇骃骆𩧺骎𫘣𬳿骏骋骍𫘤𫘧骓𫘥𫘦骔骒骑骐𬴂𩨀骛骗𩨊𫘩𩨃𬴃𩨈𫘨骙䯄𩨄骞骘骝腾𫘬𫘫𫘪驺骚骟𫘭𫠋骡蓦骜骖骠骢驱骅𩧯骕骁𬴊骣𫘯骄验𫘰惊驿骤驴骧骥骦𫘱骊骉肮髅脏体髌髋发松胡𩭹须𫘽鬓斗闹哄阋阄郁鬶魉魇鱼鱽𫚉鱾𩽹𫚌鲀鲁鲂𫚍鱿鲄𫠐𬶍鲅鲆𫚒𫚑𫚖𬶋鲌鲉鲏鲇鲐鲍鲋鲊鲒鲘鲞鲕𩽾𬶏𬶐䲟𫚓鲖鲔鲛鲑鲜𫚗𫚔鲓𫚛鲪𩾃鲝𫚚鲧鲠𩾁𫚙鲩鲤鲨鲬鲻鲯鲭鲞鲷鲴𫚡鲱鲵鲲鲳鲸鲮鲰𫚞鲶𩾇鲺𩽼鳀𬶟鲫𫚣鳊鳈鲗鳂䲠鲽鳇𬶠𫚢䲡鳅鲾鳄𫚊鳆鳃𫚥鳁鳒鳑鳋鲥𫚕鳏𫚤䲢鳎鳐𫚦鳍鳁鲢鳌鳓鳘𬶭鲦鲣鲹鳗鳛𫚧鳔𬶨鳉𫚋鳙𫠒𩾌鳕鳖𫚪鳟鳝鳜鳞鲟𬶮鲼鲎鲙𫚫鳣鳡鳢鲿鲚𫚈鳠𫚭鳄鲈鲡鸟凫鸠凫鸤凤鸣鸢𫛛𪉃𫛚䴓𫛜𫛞𫛝鸩鸨鸦𫛤鸰𫛡鸵𫁡鸳𪉈鸲鸮鸱鸪𫛣鸯鸭𫛦鸸鸹𪉆𫛩鸻䴕鸿𫛪鸽䴔鸺鸼𫛥𬷕鹀鹃鹆鹁𪉍鹈鹅𫛭鹄鹉𫛨𫛳鹌𫛱鹏鹐鹎雕鹊鹓鹍䴖鸫鹑鹒𫛵𫛶鹋鹙𫛸鹕鹗𬸘鹖鹛𫛷鹜䴗鸧𫛯莺𫛫𬸣鹟鹤鹠鹡鹘鹣鹚鹚鹢鹞鸡𫛽䴘鹝𫜀鹧𪉑鹥鸥鸷鹨𬸦𫜃𫛴鸶鹪𪉊𫜁鹔𬸪鹩鹫鹇鹇𫜄鹬鹰鹭鸴𬸯㶉鹯䴙𫛢鹱鹲𬸚鸬𫛟鹴鹦鹳鹂鸾卤咸鹾碱盐丽麦𪎊麸面面𤿲曲𪎉𪎌曲面𫜑么么黄黉点党黪霉黡黩黾鼋鼌鼍冬鼹齐斋赍齑齿龀龁龂𬹼龅龇龃龆龄出龈啮𫜪龊龉𫜭𬺈𫠜𫜬龋𫜮腭龌𬺓𫜰龙厐庞䶮𫜲龚龛龟𩨎𨱆䜤鿒𠀾𠆿𠉗𫝋㓆𠛆𠚳𪠡𪠺𪜎𪢒𪡺𠴛𪢐𠴢𠵸𠲥𪢖𫭼𡋗𪤄𡋀𡍣㛟𫝪㛿㛠𡭜𡭬𡳃𪨩𪨹岁𡸃㟜𪩛𪪴𢙑𪬚𢘝𢘞𪫡𢘙𪬯𪭝𪭯𢫞𢫊𢬦𪮳暅𣈣𫧃㭣𪳗𣘷𣘓𣞎𣑶𣯣𣭤毶𪶮㳢𣶫𣺽𪶒𣷷𤎻𪹀𤊀𪹹𪹠𤎺𤊰𪺣𤙯𫞢𪺪𪺸𤝢𢢐𫞧㻘㻏𪼴𪽝𤳄𪽭𤶧𪽴𥅿𥅘𪿊𥐰𥐯𪿞𪿵𬒗𫀓𫀌𥞦䅪𫞷𫀮𥧂𥩺𫁳𫂖𫁺𥱔𥭉𫁱𥮋𫂿𥹥𥺇𫄝𦈈𫄦𦈒𦈗𫄯𫄪𫄵𫟇𫅥𫅼𡳒𫆝𫞅𫆫𣍨𦟗𫇘䑽𦨩𫇪𦶻𧌥𫊹𧒭𧉐䘞䙊䘛𫌋𧝧𫌫𫌬𫍞𫍟𫍭䜥𫍶𫍺𫍼𫍾𫍐𧳕䞌𧹓䞎𪠀𫎨𪥠𫎸𫏌𨀱𨁴𫏕𧿈𨅫𫏨𫏞𫏑𨂺𨄄䢀䢁𨐆䢂𫐍𫐔𫐋𨐉𨐇𨐊𫟫𫟬𨡙𨡺𨟳𨠨𨤰𨱀𫓫䦀𬭊䦁𫟽𨱊𬭛𫓼𫓿𫟾𫓮𨱐𫔏𬭶𬭳𫔑𫔐𨱕𫔒䥿𫔓𫔉𫓳𫔕𫔃𫔖𨸁𨸀𨸅𫔲𨸆𨸇𨸉𨸊𨸌𨸋𨸎𫔽𨸘𫕚𫕨𫖑𩏾𫖓𫖖𩏽𫃗𫖪𫖭𩖕𫖵𫖷𫖴𫠇𩙦𫗈𫗉𩙩𩙭𩙨𩙬𩙰𩟿𩠀𫗡𩠁𩠂𫗤𫗨𩠃𩠉𩠆𩠊𩠋𫗳𩠎𩠏䭪𩠅𫗚𩠠𩡖𩧦𩧬𩧵𩧳𩧮𩧶䯃𩧸𩧻𩧼𩧩𩨆𩨉𩨅𩨋𩨍𩧱𩨌𫠌𩨐𩬣𫙂𩯒𩬤𩰰𩲒𩴌𫠏𩽺𩽻𫚎䲞𩽿𩽽𩾄𩾅𫚝𫚟𩾆𫚨𫚩𫚘𫚬𩾎𫠖𫛠𪉄𫛧𪉅𪉋𪉉𪉌𪉎𪉐𪉏𫛻𫛹𪉔𪉒𫜂𫛾𪉕𱊜𫜊𫧮𫜓𫜕𫜟𪔭𪚏𪚐𫜯𠛾𣶭𫓷𫜫么抬簷潀痺著睪炮你";
+const T2S_CHAR = new Map();
+{
+  const _fa = Array.from(T2S_FROM), _ta = Array.from(T2S_TO);
+  for (let i = 0; i < _fa.length; i++) T2S_CHAR.set(_fa[i], _ta[i]);
+}
+const T2S_PRE  = {"莫古利": "莫古力", "賽菲羅斯": "萨菲罗斯", "預設": "默认", "回復": "恢复", "遊戲資料": "游戏数据", "存檔檔案": "存档文件", "下載檔案": "下载文件", "機率": "概率", "圖示": "图标", "視窗": "窗口", "解析度": "分辨率", "登入": "登录", "帳號": "账号", "帳戶": "账户", "訊息": "消息", "資訊": "信息", "網路": "网络", "伺服器": "服务器", "軟體": "软件", "裝置記憶體": "设备内存", "螢幕": "屏幕", "選單": "菜单", "介面": "界面", "按鍵": "按钮", "點選": "点击", "乾坤": "乾坤", "項鍊": "项链", "项链": "项链"};
+const T2S_POST = {"萤幕": "屏幕", "软体": "软件", "网路": "网络", "伺服器": "服务器", "资讯": "信息", "选单": "菜单", "介面": "界面", "点选": "点击", "帐号": "账号", "帐户": "账户", "机率": "概率", "图示": "图标", "视窗": "窗口"};
+const T2S_PRE_RE  = new RegExp(Object.keys(T2S_PRE).sort((a,b) => b.length - a.length).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+const T2S_POST_RE = new RegExp(Object.keys(T2S_POST).sort((a,b) => b.length - a.length).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+let normNames = { items: {}, equipment: {}, materia: {}, units: {}, vision_cards: {} };
+function normSearch(str) {
+  const s = String(str || "");
+  if (!s) return "";
+  const saved = [];
+  let masked = s.replace(T2S_PRE_RE, m => {
+    saved.push(T2S_PRE[m]);
+    return String.fromCharCode(0xE000 + saved.length - 1);
+  });
+  let out = "";
+  for (const ch of masked) out += T2S_CHAR.get(ch) || ch;
+  if (saved.length) out = out.replace(/[\uE000-\uEFFF]/g, m => saved[m.charCodeAt(0) - 0xE000] || m);
+  return out.replace(T2S_POST_RE, m => T2S_POST[m]).toLowerCase();
+}
 
 // 自动加载同目录中文图鉴
 fetch("./names.json")
@@ -626,21 +842,98 @@ function applyNames(d, msg) {
     items: d.items || {},
     equipment: d.equipment || {},
     materia: d.materia || {},
-    units: d.units || {}
+    units: d.units || {},
+    vision_cards: d.vision_cards || {}
   };
+  normNames = { items: {}, equipment: {}, materia: {}, units: {}, vision_cards: {} };
+  for (const cat of ["items", "equipment", "materia", "units", "vision_cards"]) {
+    for (const [id, v] of Object.entries(names[cat])) {
+      normNames[cat][id] = normSearch(v);
+    }
+  }
   const total = Object.keys(names.items).length + Object.keys(names.equipment).length +
-                Object.keys(names.materia).length + Object.keys(names.units).length;
+                Object.keys(names.materia).length + Object.keys(names.units).length +
+                Object.keys(names.vision_cards).length;
   const badge = document.getElementById("dictBadge");
+  const gen = d._meta?.generated ? String(d._meta.generated).replace("T", " ") : "";
   badge.textContent = `中文图鉴已就绪 (${total.toLocaleString()} 条)`;
+  badge.title = gen ? `图鉴生成时间：${gen}` : "";
   badge.className = "badge ok";
   document.getElementById("manualDictBtn").classList.add("hidden");
   setStatus(msg);
-  if (saveData) { renderItems(); renderRoster(); }
+  if (saveData) { renderItems(); renderRoster(); renderVisionCards(); }
 }
 
-function setStatus(msg) { document.getElementById("statusText").textContent = msg; }
+function updateStatusScroll() {
+  const box = document.getElementById("statusText");
+  const inner = document.getElementById("statusInner");
+  if (!box || !inner) return;
+  inner.classList.remove("scrolling");
+  const diff = inner.scrollWidth - box.clientWidth;
+  if (diff > 4) {
+    inner.style.setProperty("--scroll-dist", `-${diff}px`);
+    const dur = Math.max(6, Math.min(20, diff / 26 + 3.5)).toFixed(1);
+    inner.style.setProperty("--scroll-dur", `${dur}s`);
+    void inner.offsetWidth;
+    inner.classList.add("scrolling");
+  }
+}
+function setStatus(msg) {
+  const inner = document.getElementById("statusInner");
+  if (!inner) return;
+  inner.classList.remove("scrolling");
+  inner.textContent = msg;
+  requestAnimationFrame(updateStatusScroll);
+}
+window.addEventListener("resize", () => requestAnimationFrame(updateStatusScroll));
 function markDirty(flag = true) {
   document.getElementById("dirtyBadge").classList.toggle("hidden", !flag);
+}
+
+let toastTimer = null;
+function showToast(msg, type = "") {
+  const el = document.getElementById("uiToast");
+  if (!el) return;
+  el.textContent = msg;
+  el.className = "ui-toast" + (type ? " " + type : "");
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.classList.add("hidden"); }, 2400);
+}
+
+let dialogResolver = null;
+function resolveDialog(result) {
+  document.getElementById("modalDialog").classList.add("hidden");
+  if (dialogResolver) {
+    const fn = dialogResolver;
+    dialogResolver = null;
+    fn(result);
+  }
+}
+function uiAlert(msg, title = "提示") {
+  return new Promise(resolve => {
+    document.getElementById("dialogTitle").textContent = title;
+    document.getElementById("dialogMsg").textContent = msg;
+    document.getElementById("dialogCancelBtn").classList.add("hidden");
+    const okBtn = document.getElementById("dialogOkBtn");
+    okBtn.textContent = "确定";
+    okBtn.className = "primary";
+    dialogResolver = () => resolve();
+    document.getElementById("modalDialog").classList.remove("hidden");
+  });
+}
+function uiConfirm(msg, { title = "请确认", okText = "确认", cancelText = "取消", danger = false } = {}) {
+  return new Promise(resolve => {
+    document.getElementById("dialogTitle").textContent = title;
+    document.getElementById("dialogMsg").textContent = msg;
+    const cancelBtn = document.getElementById("dialogCancelBtn");
+    cancelBtn.textContent = cancelText;
+    cancelBtn.classList.remove("hidden");
+    const okBtn = document.getElementById("dialogOkBtn");
+    okBtn.textContent = okText;
+    okBtn.className = danger ? "danger" : "primary";
+    dialogResolver = resolve;
+    document.getElementById("modalDialog").classList.remove("hidden");
+  });
 }
 
 // 文件读取与拖拽
@@ -662,7 +955,7 @@ document.getElementById("dictFileInput").addEventListener("change", e => {
   const reader = new FileReader();
   reader.onload = () => {
     try { applyNames(JSON.parse(reader.result), "中文图鉴已导入"); }
-    catch { alert("图鉴文件读取失败，请确认选择了正确的图鉴文件。"); }
+    catch { uiAlert("图鉴文件读取失败，请确认选择了正确的图鉴文件。"); }
   };
   reader.readAsText(f, "utf-8");
 });
@@ -678,7 +971,7 @@ async function handleInputFile(file) {
 
 async function loadZipFile(file) {
   if (typeof JSZip === "undefined") {
-    alert("压缩包组件加载失败，请检查网络连接后刷新页面。");
+    uiAlert("压缩包组件加载失败，请检查网络连接后刷新页面。");
     return;
   }
   try {
@@ -700,7 +993,7 @@ async function loadZipFile(file) {
     }
 
     if (!manifestObj || !currentZip.file("campaign.json")) {
-      alert("这不是有效的游戏导出存档压缩包，请确认选择正确的文件。");
+      uiAlert("这不是有效的游戏导出存档压缩包，请确认选择正确的文件。");
       return;
     }
 
@@ -709,7 +1002,7 @@ async function loadZipFile(file) {
     saveBaseName = file.name.replace(/\.zip$/i, "");
     onSaveLoaded(file.size);
   } catch (err) {
-    alert("读取存档压缩包失败：" + err.message);
+    uiAlert("读取存档压缩包失败：" + err.message);
   }
 }
 
@@ -726,7 +1019,7 @@ function loadJsonFile(file) {
       saveBaseName = file.name.replace(/\.json$/i, "");
       onSaveLoaded(file.size);
     } catch {
-      alert("读取存档失败，请确认选择了有效的存档文件。");
+      uiAlert("读取存档失败，请确认选择了有效的存档文件。");
     }
   };
   reader.readAsText(file, "utf-8");
@@ -739,6 +1032,13 @@ function onSaveLoaded(sizeBytes) {
   document.getElementById("fileMeta").textContent = `存档大小 ${(sizeBytes / 1024).toFixed(1)} KB`;
   itemsShowAll = false;
   rosterShowAll = false;
+  vcShowAll = false;
+  selectedItemKeys.clear();
+  selectedRosterKeys.clear();
+  selectedVcIds.clear();
+  lastItemAnchor = null;
+  lastRosterAnchor = null;
+  lastVcAnchor = null;
   markDirty(false);
   renderAll();
   setStatus("存档已加载，修改完成后点击右上角「保存并导出存档」即可。");
@@ -773,6 +1073,7 @@ function renderAll() {
   renderBank();
   renderItems();
   renderRoster();
+  renderVisionCards();
   refreshRawJson();
 }
 
@@ -821,9 +1122,8 @@ function quickSetBank(val) {
   setStatus(val > 0 ? `已将通用持有素材全部设为 ${val.toLocaleString()}` : "已清空通用持有素材");
 }
 
-// 搜索相关度评分
-function matchScore(name, id, q) {
-  const nl = name.toLowerCase();
+// 搜索相关度评分（传入已 normSearch 过的 nl 与 q）
+function matchScore(nl, id, q) {
   if (nl === q || id === q) return 0;
   if (nl.startsWith(q) || id.startsWith(q)) return 1;
   return 2;
@@ -841,7 +1141,7 @@ function lookupEquipName(id) {
 }
 
 function renderItems() {
-  const needle = document.getElementById("filterItems").value.trim().toLowerCase();
+  const needle = normSearch(document.getElementById("filterItems").value.trim());
   if (needle !== lastItemsFilter) { itemsShowAll = false; lastItemsFilter = needle; }
 
   const rows = [];
@@ -850,7 +1150,8 @@ function renderItems() {
     const id = e.item_id ?? 0, type = e.item_type ?? 20, count = e.count ?? 0;
     const typeLabel = type === 22 ? "能力" : "道具";
     const name = lookupItemName(id, type);
-    if (!needle || `${id} ${name} ${typeLabel}`.toLowerCase().includes(needle)) {
+    const normName = (type === 22 ? (normNames.materia[String(id)] || normNames.items[String(id)]) : (normNames.items[String(id)] || normNames.materia[String(id)])) || normSearch(name);
+    if (!needle || `${id} ${normName} ${typeLabel}`.includes(needle)) {
       rows.push({ sec: 0, idx, typeLabel, id, name, count });
     }
   });
@@ -858,24 +1159,100 @@ function renderItems() {
   eq.forEach((e, idx) => {
     const id = e.item_id ?? 0, count = e.count ?? 0;
     const name = lookupEquipName(id);
-    if (!needle || `${id} ${name} 装备`.toLowerCase().includes(needle)) {
+    const normName = normNames.equipment[String(id)] || normNames.items[String(id)] || normSearch(name);
+    if (!needle || `${id} ${normName} 装备`.includes(needle)) {
       rows.push({ sec: 1, idx, typeLabel: "装备", id, name, count });
     }
   });
+
+  filteredItemKeys = rows.map(r => `${r.sec}:${r.idx}`);
+  const validKeySet = new Set(filteredItemKeys);
+  for (const k of Array.from(selectedItemKeys)) {
+    if (!validKeySet.has(k)) selectedItemKeys.delete(k);
+  }
 
   const visibleRows = itemsShowAll ? rows : rows.slice(0, 500);
   document.getElementById("itemsCount").innerHTML = !itemsShowAll && rows.length > 500
     ? `共 ${rows.length} 项（当前显示前 500 项，<a href="javascript:void(0)" style="color:var(--accent);" onclick="itemsShowAll=true;renderItems()">点击显示全部</a>）`
     : `共 ${rows.length} 项`;
 
-  document.getElementById("itemsBody").innerHTML = visibleRows.map(r => `
+  document.getElementById("itemsBody").innerHTML = visibleRows.map(r => {
+    const k = `${r.sec}:${r.idx}`;
+    const checked = selectedItemKeys.has(k) ? "checked" : "";
+    return `
     <tr>
+      <td style="text-align:center;"><input type="checkbox" data-item-key="${k}" ${checked} onclick="toggleItemSelect(event, '${k}', this.checked)"></td>
       <td><span class="badge">${r.typeLabel}</span></td>
-      <td class="muted" style="font-family:Consolas,monospace;">${r.id}</td>
-      <td>${escapeHtml(r.name)}</td>
+      <td title="ID: ${r.id}">${escapeHtml(r.name)}</td>
       <td><input type="number" value="${r.count}" min="0" style="width:110px;" onchange="updateItemCount(${r.sec}, ${r.idx}, this.value)"></td>
       <td><button class="sm danger" onclick="deleteItem(${r.sec}, ${r.idx})">删除</button></td>
-    </tr>`).join("");
+    </tr>`;
+  }).join("") || `<tr class="empty-row"><td colspan="5" class="muted" style="text-align:center; padding:24px;">暂无符合条件的道具或装备</td></tr>`;
+  updateItemsSelectionUI();
+}
+function updateItemsSelectionUI() {
+  const btn = document.getElementById("btnDelSelectedItems");
+  const allCb = document.getElementById("itemsSelectAll");
+  const allBtn = document.getElementById("btnSelectAllItems");
+  const allSelected = filteredItemKeys.length > 0 && filteredItemKeys.every(k => selectedItemKeys.has(k));
+  if (btn) {
+    const n = selectedItemKeys.size;
+    btn.textContent = `删除选中 (${n})`;
+    btn.disabled = n === 0;
+  }
+  if (allCb) allCb.checked = allSelected;
+  if (allBtn) {
+    allBtn.textContent = allSelected ? "取消全选" : "全选";
+    allBtn.disabled = filteredItemKeys.length === 0;
+  }
+  document.querySelectorAll('#itemsBody input[type="checkbox"][data-item-key]').forEach(cb => {
+    cb.checked = selectedItemKeys.has(cb.dataset.itemKey);
+  });
+}
+function toggleSelectAllItemsBtn() {
+  const allSelected = filteredItemKeys.length > 0 && filteredItemKeys.every(k => selectedItemKeys.has(k));
+  toggleSelectAllItems(!allSelected);
+}
+function toggleItemSelect(e, key, checked) {
+  lastItemAnchor = applyRangeSelect(
+    Boolean(e && e.shiftKey), key, checked, filteredItemKeys,
+    k => selectedItemKeys.has(k), k => selectedItemKeys.add(k), k => selectedItemKeys.delete(k),
+    lastItemAnchor
+  );
+  updateItemsSelectionUI();
+}
+function toggleSelectAllItems(checked) {
+  for (const k of filteredItemKeys) {
+    if (checked) selectedItemKeys.add(k);
+    else selectedItemKeys.delete(k);
+  }
+  lastItemAnchor = null;
+  updateItemsSelectionUI();
+}
+async function deleteSelectedItems() {
+  if (selectedItemKeys.size === 0) return;
+  const delItemsIdx = new Set();
+  const delEquipIdx = new Set();
+  for (const k of selectedItemKeys) {
+    const [secStr, idxStr] = k.split(":");
+    if (secStr === "1") delEquipIdx.add(Number(idxStr));
+    else delItemsIdx.add(Number(idxStr));
+  }
+  const total = delItemsIdx.size + delEquipIdx.size;
+  if (total === 0) return;
+  if (!await uiConfirm(`确定要批量删除选中的 ${total} 项道具 / 装备吗？`, { title: "批量删除", okText: "确认删除", danger: true })) return;
+
+  if (delItemsIdx.size && Array.isArray(saveData?.inventory?.items)) {
+    saveData.inventory.items = saveData.inventory.items.filter((_, idx) => !delItemsIdx.has(idx));
+  }
+  if (delEquipIdx.size && Array.isArray(saveData?.inventory?.equipment)) {
+    saveData.inventory.equipment = saveData.inventory.equipment.filter((_, idx) => !delEquipIdx.has(idx));
+  }
+  selectedItemKeys.clear();
+  lastItemAnchor = null;
+  markDirty();
+  renderItems();
+  setStatus(`已批量删除 ${total} 项道具 / 装备。`);
 }
 function updateItemCount(sec, idx, val) {
   const arr = sec === 1 ? saveData.inventory.equipment : saveData.inventory.items;
@@ -885,6 +1262,8 @@ function updateItemCount(sec, idx, val) {
 function deleteItem(sec, idx) {
   const arr = sec === 1 ? saveData.inventory.equipment : saveData.inventory.items;
   arr.splice(idx, 1);
+  selectedItemKeys.clear();
+  lastItemAnchor = null;
   markDirty();
   renderItems();
 }
@@ -892,7 +1271,11 @@ function deleteItem(sec, idx) {
 function openAddItemModal() {
   addItemTypeManual = false;
   lastItemHits = [];
+  selectedItemHitMap.clear();
+  orderedItemHitKeys = [];
+  lastItemHitAnchor = null;
   document.getElementById("addItemSearch").value = "";
+  document.getElementById("addItemHitsBar").classList.add("hidden");
   document.getElementById("addItemHits").classList.add("hidden");
   document.getElementById("pickedItemBanner").classList.add("hidden");
   document.getElementById("addItemId").value = "";
@@ -906,81 +1289,156 @@ function setAddItemCount(n) {
   document.getElementById("addItemCount").value = String(n);
 }
 function searchItemDict() {
-  const q = document.getElementById("addItemSearch").value.trim().toLowerCase();
+  const q = normSearch(document.getElementById("addItemSearch").value.trim());
   const box = document.getElementById("addItemHits");
-  if (!q) { box.classList.add("hidden"); return; }
+  const bar = document.getElementById("addItemHitsBar");
+  if (!q) {
+    box.classList.add("hidden");
+    bar.classList.add("hidden");
+    return;
+  }
 
   const hits = [];
-  const scan = (map, kind, label) => {
+  const scan = (map, normMap, kind, label) => {
     for (const [id, name] of Object.entries(map)) {
-      if (name.toLowerCase().includes(q) || id.includes(q)) {
-        hits.push({ id, name, kind, label, score: matchScore(name, id, q) });
+      const nl = normMap[id] ?? normSearch(name);
+      if (nl.includes(q) || id.includes(q)) {
+        hits.push({ id, name, kind, label, score: matchScore(nl, id, q) });
       }
     }
   };
-  scan(names.items, "item", "道具");
-  scan(names.materia, "materia", "能力");
-  scan(names.equipment, "equipment", "装备");
+  scan(names.items, normNames.items, "item", "道具");
+  scan(names.materia, normNames.materia, "materia", "能力");
+  scan(names.equipment, normNames.equipment, "equipment", "装备");
 
   hits.sort((a, b) => a.score - b.score || a.name.length - b.name.length || b.id.localeCompare(a.id));
   lastItemHits = hits;
+  lastItemHitAnchor = null;
   renderItemHits(false);
 }
+function itemHitKey(h) { return `${h.kind}:${h.id}`; }
 function renderItemHits(showAll) {
   const box = document.getElementById("addItemHits");
+  const bar = document.getElementById("addItemHitsBar");
   const q = document.getElementById("addItemSearch").value.trim();
   const isNumericId = /^\d+$/.test(q) && Number(q) > 0;
   const hasExactId = isNumericId && lastItemHits.some(h => h.id === q);
 
-  if (!lastItemHits.length && !isNumericId) {
+  const allHits = lastItemHits.slice();
+  if (isNumericId && !hasExactId) {
+    allHits.push({ id: q, kind: "item", name: `未收录物品 #${q}`, label: "自定义 ID", isCustom: true });
+  }
+  orderedItemHitKeys = allHits.map(itemHitKey);
+
+  if (!allHits.length) {
+    bar.classList.add("hidden");
     box.innerHTML = `<div class="hit-item muted">未找到相关物品</div>`;
     box.classList.remove("hidden");
     return;
   }
-  const list = showAll ? lastItemHits : lastItemHits.slice(0, 80);
-  let html = list.map(h => `
-    <div class="hit-item" onclick="pickItemHit('${h.id}','${h.kind}','${escapeAttr(h.name)}','${h.label}')">
-      <span>${escapeHtml(h.name)}</span>
+
+  const totalEl = document.getElementById("addItemHitsTotal");
+  if (totalEl) totalEl.textContent = String(allHits.length);
+  bar.classList.remove("hidden");
+
+  const list = showAll ? allHits : allHits.slice(0, 80);
+  let html = list.map(h => {
+    const k = itemHitKey(h);
+    const sel = selectedItemHitMap.has(k);
+    const titleHtml = h.isCustom
+      ? `<span>直接使用该物品 ID：<b>${escapeHtml(h.id)}</b>（可在下方高级选项调整分类）</span>`
+      : `<span>${escapeHtml(h.name)}</span>`;
+    return `
+    <div class="hit-item${sel ? " selected" : ""}" data-hit-key="${escapeAttr(k)}" onclick="toggleItemHitRow(event, '${escapeAttr(k)}')">
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin:0; flex:1; min-width:0;" onclick="event.stopPropagation()">
+        <input type="checkbox" ${sel ? "checked" : ""} onchange="toggleItemHit(event, '${escapeAttr(k)}', this.checked)">
+        ${titleHtml}
+      </label>
       <span class="badge">${h.label} · ${h.id}</span>
-    </div>`).join("");
-
-  if (isNumericId && !hasExactId) {
-    html += `<div class="hit-item" onclick="pickItemHit('${q}','item','未收录物品 #${q}','道具')">
-      <span>直接使用该物品 ID：<b>${q}</b>（可在下方高级选项调整分类）</span>
-      <span class="badge">自定义 ID</span>
     </div>`;
-  }
+  }).join("");
 
-  if (!showAll && lastItemHits.length > 80) {
+  if (!showAll && allHits.length > 80) {
     html += `<div class="hit-item" style="justify-content:center; color:var(--accent); font-weight:600;" onclick="renderItemHits(true)">
-      还有 ${lastItemHits.length - 80} 条匹配结果，点击显示全部
+      还有 ${allHits.length - 80} 条匹配结果，点击显示全部
     </div>`;
   }
   box.innerHTML = html;
   box.classList.remove("hidden");
+  updateItemHitsSelectionUI();
 }
-function pickItemHit(id, kind, name, label) {
-  addItemTypeManual = false;
-  document.getElementById("addItemId").value = id;
-  if (kind === "equipment") {
-    document.getElementById("addItemSection").value = "1";
-  } else {
-    document.getElementById("addItemSection").value = "0";
-    document.getElementById("addItemType").value = kind === "materia" ? "22" : "20";
+function findItemHitByKey(k) {
+  const [kind, id] = k.split(":");
+  const found = lastItemHits.find(h => h.kind === kind && h.id === id);
+  if (found) return found;
+  return { id, kind, name: `未收录物品 #${id}`, label: "自定义 ID" };
+}
+function toggleItemHitRow(e, k) {
+  const nextChecked = !selectedItemHitMap.has(k);
+  toggleItemHit(e, k, nextChecked);
+}
+function toggleItemHit(e, k, checked) {
+  lastItemHitAnchor = applyRangeSelect(
+    Boolean(e && e.shiftKey), k, checked, orderedItemHitKeys,
+    key => selectedItemHitMap.has(key),
+    key => selectedItemHitMap.set(key, findItemHitByKey(key)),
+    key => selectedItemHitMap.delete(key),
+    lastItemHitAnchor
+  );
+  updateItemHitsSelectionUI();
+}
+function toggleSelectAllItemHits(checked) {
+  for (const k of orderedItemHitKeys) {
+    if (checked) selectedItemHitMap.set(k, findItemHitByKey(k));
+    else selectedItemHitMap.delete(k);
   }
-  const banner = document.getElementById("pickedItemBanner");
-  banner.textContent = `已选择：${name}（${label}）`;
-  banner.classList.remove("hidden");
-  document.getElementById("addItemHits").classList.add("hidden");
+  lastItemHitAnchor = null;
+  updateItemHitsSelectionUI();
 }
-function submitAddItem() {
-  const sec = Number(document.getElementById("addItemSection").value);
-  const manualType = Number(document.getElementById("addItemType").value) || 20;
-  const id = Number(document.getElementById("addItemId").value);
-  const count = Number(document.getElementById("addItemCount").value);
-  if (!id || id <= 0) return alert("请先搜索并点击选择要添加的物品");
-  if (count <= 0) return alert("添加数量必须大于 0");
+function clearItemHitsSelection() {
+  selectedItemHitMap.clear();
+  lastItemHitAnchor = null;
+  document.getElementById("addItemId").value = "";
+  updateItemHitsSelectionUI();
+}
+function updateItemHitsSelectionUI() {
+  const n = selectedItemHitMap.size;
+  const selCountEl = document.getElementById("addItemHitsSelCount");
+  const allCb = document.getElementById("addItemHitsSelectAll");
+  if (selCountEl) selCountEl.textContent = `已选 ${n} 项`;
+  if (allCb) {
+    allCb.checked = orderedItemHitKeys.length > 0 && orderedItemHitKeys.every(k => selectedItemHitMap.has(k));
+  }
+  document.querySelectorAll("#addItemHits .hit-item[data-hit-key]").forEach(row => {
+    const sel = selectedItemHitMap.has(row.dataset.hitKey);
+    row.classList.toggle("selected", sel);
+    const cb = row.querySelector('input[type="checkbox"]');
+    if (cb) cb.checked = sel;
+  });
 
+  const banner = document.getElementById("pickedItemBanner");
+  if (n === 1) {
+    const only = Array.from(selectedItemHitMap.values())[0];
+    addItemTypeManual = false;
+    document.getElementById("addItemId").value = only.id;
+    if (only.kind === "equipment") {
+      document.getElementById("addItemSection").value = "1";
+    } else {
+      document.getElementById("addItemSection").value = "0";
+      document.getElementById("addItemType").value = only.kind === "materia" ? "22" : "20";
+    }
+    banner.textContent = `已选择：${only.name}（${only.label}）`;
+    banner.classList.remove("hidden");
+  } else if (n > 1) {
+    addItemTypeManual = false;
+    document.getElementById("addItemId").value = "";
+    banner.textContent = `已批量选择 ${n} 项物品，点击「确认添加」将按下方数量全部添加`;
+    banner.classList.remove("hidden");
+  } else {
+    banner.classList.add("hidden");
+  }
+}
+function addSingleItemToSave(sec, itemType, id, count) {
   if (!saveData.inventory) saveData.inventory = {};
   const key = sec === 1 ? "equipment" : "items";
   if (!Array.isArray(saveData.inventory[key])) saveData.inventory[key] = [];
@@ -990,7 +1448,7 @@ function submitAddItem() {
   if (sec === 1) {
     existing = arr.find(e => e.item_id === id);
   } else if (addItemTypeManual) {
-    existing = arr.find(e => e.item_id === id && e.item_type === manualType);
+    existing = arr.find(e => e.item_id === id && e.item_type === itemType);
   } else {
     existing = arr.find(e => e.item_id === id);
   }
@@ -998,12 +1456,45 @@ function submitAddItem() {
   if (existing) {
     existing.count = (existing.count || 0) + count;
   } else {
-    arr.push(sec === 1 ? { item_id: id, count } : { item_type: manualType, item_id: id, count });
+    arr.push(sec === 1 ? { item_id: id, count } : { item_type: itemType, item_id: id, count });
   }
+}
+function submitAddItem() {
+  const count = Number(document.getElementById("addItemCount").value);
+  if (count <= 0) return uiAlert("添加数量必须大于 0");
+
+  if (selectedItemHitMap.size > 0) {
+    const picked = Array.from(selectedItemHitMap.values());
+    if (picked.length === 1 && addItemTypeManual) {
+      const sec = Number(document.getElementById("addItemSection").value);
+      const manualType = Number(document.getElementById("addItemType").value) || 20;
+      addSingleItemToSave(sec, manualType, Number(picked[0].id), count);
+    } else {
+      for (const h of picked) {
+        const sec = h.kind === "equipment" ? 1 : 0;
+        const itemType = h.kind === "materia" ? 22 : 20;
+        addSingleItemToSave(sec, itemType, Number(h.id), count);
+      }
+    }
+    markDirty();
+    closeModal("modalAddItem");
+    renderItems();
+    setStatus(picked.length === 1
+      ? `已添加：${picked[0].name} × ${count}`
+      : `已批量添加 ${picked.length} 种物品（各 × ${count}）`);
+    return;
+  }
+
+  const sec = Number(document.getElementById("addItemSection").value);
+  const manualType = Number(document.getElementById("addItemType").value) || 20;
+  const id = Number(document.getElementById("addItemId").value);
+  if (!id || id <= 0) return uiAlert("请先搜索并勾选要添加的物品");
+
+  addSingleItemToSave(sec, manualType, id, count);
   markDirty();
   closeModal("modalAddItem");
   renderItems();
-  const displayName = sec === 1 ? lookupEquipName(id) : lookupItemName(id, existing ? existing.item_type : manualType);
+  const displayName = sec === 1 ? lookupEquipName(id) : lookupItemName(id, manualType);
   setStatus(`已添加：${displayName} × ${count}`);
 }
 
@@ -1017,43 +1508,126 @@ function nextInstanceId(roster) {
   return max + 1;
 }
 function renderRoster() {
-  const needle = document.getElementById("filterRoster").value.trim().toLowerCase();
+  const needle = normSearch(document.getElementById("filterRoster").value.trim());
   if (needle !== lastRosterFilter) { rosterShowAll = false; lastRosterFilter = needle; }
 
   const roster = saveData?.roster || [];
   const rows = [];
   roster.forEach((u, idx) => {
     const inst = String(u.instance_id ?? "");
+    const key = inst || `idx:${idx}`;
     const master = String(u.master_id ?? "");
     const name = names.units[master] || `未知兵员 #${master}`;
-    if (!needle || inst.includes(needle) || master.includes(needle) || name.toLowerCase().includes(needle)) {
-      rows.push({ idx, master, name, lv: u.level ?? 0, exp: u.exp ?? 0, lbLv: u.lb_level ?? 1, exLv: u.nv_ex_level ?? 0 });
+    const normName = normNames.units[master] || normSearch(name);
+    if (!needle || inst.includes(needle) || master.includes(needle) || normName.includes(needle)) {
+      rows.push({ idx, key, master, name, lv: u.level ?? 0, exp: u.exp ?? 0, lbLv: u.lb_level ?? 1, exLv: u.nv_ex_level ?? 0 });
     }
   });
+
+  filteredRosterKeys = rows.map(r => r.key);
+  const validRosterSet = new Set(filteredRosterKeys);
+  for (const k of Array.from(selectedRosterKeys)) {
+    if (!validRosterSet.has(k)) selectedRosterKeys.delete(k);
+  }
 
   const visibleRows = rosterShowAll ? rows : rows.slice(0, 500);
   document.getElementById("rosterCount").innerHTML = !rosterShowAll && rows.length > 500
     ? `共 ${rows.length} / ${roster.length} 名兵员（当前显示前 500 名，<a href="javascript:void(0)" style="color:var(--accent);" onclick="rosterShowAll=true;renderRoster()">点击显示全部</a>）`
     : `共 ${rows.length} / ${roster.length} 名兵员`;
 
-  document.getElementById("rosterBody").innerHTML = visibleRows.map(r => `
+  document.getElementById("rosterBody").innerHTML = visibleRows.map(r => {
+    const checked = selectedRosterKeys.has(r.key) ? "checked" : "";
+    return `
     <tr>
-      <td>${escapeHtml(r.name)}</td>
-      <td class="muted" style="font-family:Consolas,monospace;">${escapeHtml(r.master)}</td>
+      <td style="text-align:center;"><input type="checkbox" data-roster-key="${escapeAttr(r.key)}" ${checked} onclick="toggleRosterSelect(event, '${escapeAttr(r.key)}', this.checked)"></td>
+      <td title="ID: ${escapeAttr(r.master)}">${escapeHtml(r.name)}</td>
       <td>Lv.${r.lv}</td>
-      <td class="muted">${r.exp.toLocaleString()}</td>
-      <td>Lv.${r.lbLv}</td>
+      <td class="muted">EXP ${r.exp.toLocaleString()}</td>
+      <td>LB Lv.${r.lbLv}</td>
       <td>EX+${r.exLv}</td>
       <td>
         <button class="sm" onclick="openEditUnit(${r.idx})">修改</button>
         <button class="sm" onclick="cloneUnit(${r.idx})">复制</button>
       </td>
-    </tr>`).join("");
+    </tr>`;
+  }).join("") || `<tr class="empty-row"><td colspan="7" class="muted" style="text-align:center; padding:24px;">暂无符合条件的兵员</td></tr>`;
+  updateRosterSelectionUI();
+}
+function updateRosterSelectionUI() {
+  const btn = document.getElementById("btnDelSelectedRoster");
+  const allCb = document.getElementById("rosterSelectAll");
+  const allBtn = document.getElementById("btnSelectAllRoster");
+  const allSelected = filteredRosterKeys.length > 0 && filteredRosterKeys.every(k => selectedRosterKeys.has(k));
+  if (btn) {
+    const n = selectedRosterKeys.size;
+    btn.textContent = `删除选中 (${n})`;
+    btn.disabled = n === 0;
+  }
+  if (allCb) allCb.checked = allSelected;
+  if (allBtn) {
+    allBtn.textContent = allSelected ? "取消全选" : "全选";
+    allBtn.disabled = filteredRosterKeys.length === 0;
+  }
+  document.querySelectorAll('#rosterBody input[type="checkbox"][data-roster-key]').forEach(cb => {
+    cb.checked = selectedRosterKeys.has(cb.dataset.rosterKey);
+  });
+}
+function toggleSelectAllRosterBtn() {
+  const allSelected = filteredRosterKeys.length > 0 && filteredRosterKeys.every(k => selectedRosterKeys.has(k));
+  toggleSelectAllRoster(!allSelected);
+}
+function toggleRosterSelect(e, key, checked) {
+  lastRosterAnchor = applyRangeSelect(
+    Boolean(e && e.shiftKey), key, checked, filteredRosterKeys,
+    k => selectedRosterKeys.has(k), k => selectedRosterKeys.add(k), k => selectedRosterKeys.delete(k),
+    lastRosterAnchor
+  );
+  updateRosterSelectionUI();
+}
+function toggleSelectAllRoster(checked) {
+  for (const k of filteredRosterKeys) {
+    if (checked) selectedRosterKeys.add(k);
+    else selectedRosterKeys.delete(k);
+  }
+  lastRosterAnchor = null;
+  updateRosterSelectionUI();
+}
+async function deleteSelectedRoster() {
+  const roster = saveData?.roster;
+  if (!Array.isArray(roster) || selectedRosterKeys.size === 0) return;
+
+  const delSet = new Set(selectedRosterKeys);
+  const keepList = [];
+  let delCount = 0;
+  roster.forEach((u, idx) => {
+    const key = String(u.instance_id ?? "") || `idx:${idx}`;
+    if (delSet.has(key)) delCount++;
+    else keepList.push(u);
+  });
+  if (delCount === 0) return;
+  if (keepList.length === 0) {
+    if (!await uiConfirm(`即将删除全部 ${delCount} 名兵员，导致背包无任何兵员，建议至少保留 1 名！\n确认仍要删除吗？`, { title: "高风险操作", okText: "确认删除", danger: true })) return;
+  } else if (!await uiConfirm(`确定要批量删除选中的 ${delCount} 名兵员吗？`, { title: "批量删除兵员", okText: "确认删除", danger: true })) {
+    return;
+  }
+
+  saveData.roster = keepList;
+  if (saveData.counts) saveData.counts.unit = saveData.roster.length;
+  selectedRosterKeys.clear();
+  lastRosterAnchor = null;
+  markDirty();
+  renderRoster();
+  renderVisionCards();
+  setStatus(`已批量删除 ${delCount} 名兵员。`);
 }
 
 function openAddUnitModal() {
   lastUnitHits = [];
+  selectedUnitHitMap.clear();
+  orderedUnitHitKeys = [];
+  lastUnitHitAnchor = null;
   document.getElementById("addUnitSearch").value = "";
+  document.getElementById("addUnitHitsBar").classList.add("hidden");
   document.getElementById("addUnitHits").classList.add("hidden");
   document.getElementById("pickedUnitBanner").classList.add("hidden");
   document.getElementById("addUnitMaster").value = "";
@@ -1064,78 +1638,153 @@ function openAddUnitModal() {
   setTimeout(() => document.getElementById("addUnitSearch").focus(), 50);
 }
 function searchUnitDict() {
-  const q = document.getElementById("addUnitSearch").value.trim().toLowerCase();
+  const q = normSearch(document.getElementById("addUnitSearch").value.trim());
   const box = document.getElementById("addUnitHits");
-  if (!q) { box.classList.add("hidden"); return; }
+  const bar = document.getElementById("addUnitHitsBar");
+  if (!q) {
+    box.classList.add("hidden");
+    bar.classList.add("hidden");
+    return;
+  }
 
   const hits = [];
   for (const [id, name] of Object.entries(names.units)) {
-    if (name.toLowerCase().includes(q) || id.includes(q)) {
-      hits.push({ id, name, star: id.slice(-1), score: matchScore(name, id, q) });
+    const nl = normNames.units[id] ?? normSearch(name);
+    if (nl.includes(q) || id.includes(q)) {
+      hits.push({ id, name, star: id.slice(-1), score: matchScore(nl, id, q) });
     }
   }
   hits.sort((a, b) => a.score - b.score || a.name.length - b.name.length || b.id.localeCompare(a.id));
   lastUnitHits = hits;
+  lastUnitHitAnchor = null;
   renderUnitHits(false);
 }
 function renderUnitHits(showAll) {
   const box = document.getElementById("addUnitHits");
+  const bar = document.getElementById("addUnitHitsBar");
   const q = document.getElementById("addUnitSearch").value.trim();
   const isNumericId = /^\d+$/.test(q) && Number(q) > 0;
   const hasExactId = isNumericId && lastUnitHits.some(h => h.id === q);
 
-  if (!lastUnitHits.length && !isNumericId) {
+  const allHits = lastUnitHits.slice();
+  if (isNumericId && !hasExactId) {
+    allHits.push({ id: q, name: `未收录兵员 #${q}`, star: q.slice(-1), isCustom: true });
+  }
+  orderedUnitHitKeys = allHits.map(h => String(h.id));
+
+  if (!allHits.length) {
+    bar.classList.add("hidden");
     box.innerHTML = `<div class="hit-item muted">未找到相关兵员</div>`;
     box.classList.remove("hidden");
     return;
   }
-  const list = showAll ? lastUnitHits : lastUnitHits.slice(0, 80);
-  let html = list.map(h => `
-    <div class="hit-item" onclick="pickUnitHit('${h.id}','${escapeAttr(h.name)} (${h.star}★)')">
-      <span>${escapeHtml(h.name)}</span>
-      <span class="badge">${h.star}★ · ${h.id}</span>
-    </div>`).join("");
 
-  if (isNumericId && !hasExactId) {
-    html += `<div class="hit-item" onclick="pickUnitHit('${q}','未收录兵员 #${q}')">
-      <span>直接使用该兵员 ID：<b>${q}</b></span>
-      <span class="badge">自定义 ID</span>
+  const totalEl = document.getElementById("addUnitHitsTotal");
+  if (totalEl) totalEl.textContent = String(allHits.length);
+  bar.classList.remove("hidden");
+
+  const list = showAll ? allHits : allHits.slice(0, 80);
+  let html = list.map(h => {
+    const k = String(h.id);
+    const sel = selectedUnitHitMap.has(k);
+    const titleHtml = h.isCustom
+      ? `<span>直接使用该兵员 ID：<b>${escapeHtml(h.id)}</b></span>`
+      : `<span>${escapeHtml(h.name)}</span>`;
+    const badgeText = h.isCustom ? "自定义 ID" : `${h.star}★ · ${h.id}`;
+    return `
+    <div class="hit-item${sel ? " selected" : ""}" data-hit-key="${escapeAttr(k)}" onclick="toggleUnitHitRow(event, '${escapeAttr(k)}')">
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin:0; flex:1; min-width:0;" onclick="event.stopPropagation()">
+        <input type="checkbox" ${sel ? "checked" : ""} onchange="toggleUnitHit(event, '${escapeAttr(k)}', this.checked)">
+        ${titleHtml}
+      </label>
+      <span class="badge">${badgeText}</span>
     </div>`;
-  }
+  }).join("");
 
-  if (!showAll && lastUnitHits.length > 80) {
+  if (!showAll && allHits.length > 80) {
     html += `<div class="hit-item" style="justify-content:center; color:var(--accent); font-weight:600;" onclick="renderUnitHits(true)">
-      还有 ${lastUnitHits.length - 80} 条匹配结果，点击显示全部
+      还有 ${allHits.length - 80} 条匹配结果，点击显示全部
     </div>`;
   }
   box.innerHTML = html;
   box.classList.remove("hidden");
+  updateUnitHitsSelectionUI();
 }
-function pickUnitHit(id, name) {
-  document.getElementById("addUnitMaster").value = id;
+function findUnitHitByKey(id) {
+  const found = lastUnitHits.find(h => String(h.id) === String(id));
+  if (found) return found;
+  return { id: String(id), name: `未收录兵员 #${id}`, star: String(id).slice(-1), isCustom: true };
+}
+function toggleUnitHitRow(e, k) {
+  const nextChecked = !selectedUnitHitMap.has(k);
+  toggleUnitHit(e, k, nextChecked);
+}
+function toggleUnitHit(e, k, checked) {
+  lastUnitHitAnchor = applyRangeSelect(
+    Boolean(e && e.shiftKey), k, checked, orderedUnitHitKeys,
+    key => selectedUnitHitMap.has(key),
+    key => selectedUnitHitMap.set(key, findUnitHitByKey(key)),
+    key => selectedUnitHitMap.delete(key),
+    lastUnitHitAnchor
+  );
+  updateUnitHitsSelectionUI();
+}
+function toggleSelectAllUnitHits(checked) {
+  for (const k of orderedUnitHitKeys) {
+    if (checked) selectedUnitHitMap.set(k, findUnitHitByKey(k));
+    else selectedUnitHitMap.delete(k);
+  }
+  lastUnitHitAnchor = null;
+  updateUnitHitsSelectionUI();
+}
+function clearUnitHitsSelection() {
+  selectedUnitHitMap.clear();
+  lastUnitHitAnchor = null;
+  document.getElementById("addUnitMaster").value = "";
+  updateUnitHitsSelectionUI();
+}
+function updateUnitHitsSelectionUI() {
+  const n = selectedUnitHitMap.size;
+  const selCountEl = document.getElementById("addUnitHitsSelCount");
+  const allCb = document.getElementById("addUnitHitsSelectAll");
+  if (selCountEl) selCountEl.textContent = `已选 ${n} 名`;
+  if (allCb) {
+    allCb.checked = orderedUnitHitKeys.length > 0 && orderedUnitHitKeys.every(k => selectedUnitHitMap.has(k));
+  }
+  document.querySelectorAll("#addUnitHits .hit-item[data-hit-key]").forEach(row => {
+    const sel = selectedUnitHitMap.has(row.dataset.hitKey);
+    row.classList.toggle("selected", sel);
+    const cb = row.querySelector('input[type="checkbox"]');
+    if (cb) cb.checked = sel;
+  });
+
   const banner = document.getElementById("pickedUnitBanner");
-  banner.textContent = `已选择兵员：${name}`;
-  banner.classList.remove("hidden");
-  document.getElementById("addUnitHits").classList.add("hidden");
+  if (n === 1) {
+    const only = Array.from(selectedUnitHitMap.values())[0];
+    document.getElementById("addUnitMaster").value = only.id;
+    banner.textContent = `已选择兵员：${only.name}${only.isCustom ? "" : ` (${only.star}★)`}`;
+    banner.classList.remove("hidden");
+  } else if (n > 1) {
+    document.getElementById("addUnitMaster").value = "";
+    banner.textContent = `已批量选择 ${n} 名兵员，点击「确认新增」将全部新增至兵员列表`;
+    banner.classList.remove("hidden");
+  } else {
+    banner.classList.add("hidden");
+  }
 }
 function defaultAffinityForUnit(masterId) {
   const id = String(masterId);
-  // 超级信赖度莫古利 (906000xxx) 自动设为 100% 超信
+  // 超级信赖度莫古力 (906000xxx) 自动设为 100% 超信
   if (id.startsWith("906000")) {
     return [["", "1000"], ["", "70:0:0:1000:0:0:0"]];
   }
-  // 信赖度莫古利 (904000xxx，排除原晶莫古利 904000115) 自动设为 100% 信赖
+  // 信赖度莫古力 (904000xxx，排除原晶莫古力 904000115) 自动设为 100% 信赖
   if (id.startsWith("904000") && id !== "904000115") {
     return [["1000", ""], ["70:0:0:1000:0:0:0", ""]];
   }
   return [["", ""], ["", ""]];
 }
-function submitAddUnit() {
-  const master = Number(document.getElementById("addUnitMaster").value);
-  const level = Number(document.getElementById("addUnitLevel").value) || 1;
-  const exp = Number(document.getElementById("addUnitExp").value) || 0;
-  const fav = document.getElementById("addUnitFav").checked;
-  if (!master || master <= 0) return alert("请先搜索并点击选择要新增的兵员");
+function addSingleUnitToSave(master, level, exp, fav) {
   if (!Array.isArray(saveData.roster)) saveData.roster = [];
   const tpl = saveData.roster[0] ? JSON.parse(JSON.stringify(saveData.roster[0])) : {};
   const inst = nextInstanceId(saveData.roster);
@@ -1151,6 +1800,30 @@ function submitAddUnit() {
     affinity_points: affinityPoints, affinity_info: affinityInfo, skin_id: 0
   });
   saveData.roster.push(tpl);
+}
+function submitAddUnit() {
+  const level = Number(document.getElementById("addUnitLevel").value) || 1;
+  const exp = Number(document.getElementById("addUnitExp").value) || 0;
+  const fav = document.getElementById("addUnitFav").checked;
+
+  if (selectedUnitHitMap.size > 0) {
+    const picked = Array.from(selectedUnitHitMap.values());
+    for (const h of picked) {
+      addSingleUnitToSave(Number(h.id), level, exp, fav);
+    }
+    if (saveData.counts) saveData.counts.unit = saveData.roster.length;
+    markDirty();
+    closeModal("modalAddUnit");
+    renderRoster();
+    setStatus(picked.length === 1
+      ? `已新增兵员：${picked[0].name}`
+      : `已批量新增 ${picked.length} 名兵员`);
+    return;
+  }
+
+  const master = Number(document.getElementById("addUnitMaster").value);
+  if (!master || master <= 0) return uiAlert("请先搜索并勾选要新增的兵员");
+  addSingleUnitToSave(master, level, exp, fav);
   if (saveData.counts) saveData.counts.unit = saveData.roster.length;
   markDirty();
   closeModal("modalAddUnit");
@@ -1183,8 +1856,12 @@ function submitEditUnit() {
   renderRoster();
   setStatus(`已更新兵员：${names.units[String(u.master_id)] || u.master_id}`);
 }
-function cloneUnit(idx) {
-  const copyGear = confirm("是否连同装备、能力与幻兵卡一起复制？\n（点「取消」仅复制兵员本身并卸下装备，推荐）");
+async function cloneUnit(idx) {
+  const copyGear = await uiConfirm("是否连同装备、能力与幻兵卡一起复制？\n（点「仅复制兵员」将卸下装备，推荐）", {
+    title: "复制兵员",
+    okText: "连同装备复制",
+    cancelText: "仅复制兵员"
+  });
   const clone = JSON.parse(JSON.stringify(saveData.roster[idx]));
   const inst = nextInstanceId(saveData.roster);
   clone.instance_id = String(inst);
@@ -1216,7 +1893,7 @@ function applyRawJson() {
     renderAll();
     setStatus("高级数据已应用");
   } catch {
-    alert("数据格式有误，请检查括号与逗号是否匹配。");
+    uiAlert("数据格式有误，请检查括号与逗号是否匹配。");
   }
 }
 
@@ -1267,6 +1944,332 @@ function triggerDownload(blob, filename, fallbackLink) {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
+}
+
+// 5. 幻兵卡管理
+let visibleVcUids = [];
+
+function lookupVcName(vcId) {
+  const s = String(vcId ?? "");
+  return names.vision_cards[s] || `幻兵卡 #${s}`;
+}
+
+function extractVcUid(val) {
+  const s = String(val ?? "").trim();
+  if (!s || s === "0") return "";
+  return s.split("-").pop();
+}
+
+function replaceVcUidInField(val, newUid) {
+  const s = String(val ?? "").trim();
+  if (!s || s === "0") return s;
+  const idx = s.lastIndexOf("-");
+  return idx >= 0 ? s.slice(0, idx + 1) + newUid : newUid;
+}
+
+function getVcEquipMap() {
+  const map = new Map();
+  const addRef = (uid, label) => {
+    if (!uid) return;
+    if (!map.has(uid)) map.set(uid, []);
+    map.get(uid).push(label);
+  };
+  for (const u of (saveData?.roster || [])) {
+    const unitName = names.units[String(u.master_id ?? "")] || `#${u.master_id ?? ""}`;
+    addRef(extractVcUid(u.vision_card), unitName);
+    addRef(extractVcUid(u.shift_vision_card), `${unitName}(BS)`);
+  }
+  const homeUid = extractVcUid(saveData?.profile?.decorate_home_vc_id);
+  if (homeUid) addRef(homeUid, "主界面展示");
+  return map;
+}
+
+function clearVcReferences(removedUidSet) {
+  if (!removedUidSet.size) return;
+  for (const u of (saveData?.roster || [])) {
+    if (removedUidSet.has(extractVcUid(u.vision_card))) u.vision_card = "";
+    if (removedUidSet.has(extractVcUid(u.shift_vision_card))) u.shift_vision_card = "";
+  }
+  if (saveData?.profile && removedUidSet.has(extractVcUid(saveData.profile.decorate_home_vc_id))) {
+    saveData.profile.decorate_home_vc_id = "0";
+  }
+}
+
+function replaceVcReferences(remap) {
+  let migrated = 0;
+  for (const u of (saveData?.roster || [])) {
+    const uid1 = extractVcUid(u.vision_card);
+    if (uid1 && remap[uid1]) {
+      u.vision_card = replaceVcUidInField(u.vision_card, remap[uid1]);
+      migrated++;
+    }
+    const uid2 = extractVcUid(u.shift_vision_card);
+    if (uid2 && remap[uid2]) {
+      u.shift_vision_card = replaceVcUidInField(u.shift_vision_card, remap[uid2]);
+      migrated++;
+    }
+  }
+  if (saveData?.profile) {
+    const homeUid = extractVcUid(saveData.profile.decorate_home_vc_id);
+    if (homeUid && remap[homeUid]) {
+      saveData.profile.decorate_home_vc_id = remap[homeUid];
+      migrated++;
+    }
+  }
+  return migrated;
+}
+
+function renderVisionCards() {
+  const filterEl = document.getElementById("filterVc");
+  const modeEl = document.getElementById("filterVcMode");
+  if (!filterEl || !modeEl) return;
+
+  const needle = normSearch(filterEl.value.trim());
+  const mode = modeEl.value;
+  const filterKey = `${needle}|${mode}`;
+  if (filterKey !== lastVcFilter) { vcShowAll = false; lastVcFilter = filterKey; }
+
+  const cards = saveData?.vision_cards || [];
+  const eqMap = getVcEquipMap();
+  const vcCounts = {};
+  for (const c of cards) {
+    const vid = String(c.vc_id ?? "");
+    vcCounts[vid] = (vcCounts[vid] || 0) + 1;
+  }
+
+  // 清理已不存在的勾选 ID
+  const allUids = new Set(cards.map(c => String(c.user_vc_id ?? "")).filter(Boolean));
+  for (const uid of Array.from(selectedVcIds)) {
+    if (!allUids.has(uid)) selectedVcIds.delete(uid);
+  }
+
+  const rows = [];
+  let dupCardCount = 0;
+  cards.forEach((c, idx) => {
+    const uid = String(c.user_vc_id ?? "");
+    const vcId = String(c.vc_id ?? "");
+    const lv = Number(c.level ?? 1);
+    const totalExp = Number(c.total_exp ?? 0);
+    const name = lookupVcName(vcId);
+    const normName = normNames.vision_cards[vcId] || normSearch(name);
+    const cnt = vcCounts[vcId] || 1;
+    if (cnt > 1) dupCardCount++;
+    const eqList = eqMap.get(uid) || [];
+
+    if (mode === "dup" && cnt <= 1) return;
+    if (mode === "unequipped" && eqList.length > 0) return;
+    if (needle && !`${uid} ${vcId} ${normName}`.includes(needle)) return;
+
+    rows.push({ idx, uid, vcId, name, lv, totalExp, cnt, eqList });
+  });
+
+  filteredVcUids = rows.map(r => r.uid).filter(Boolean);
+  const visibleRows = vcShowAll ? rows : rows.slice(0, 500);
+  visibleVcUids = visibleRows.map(r => r.uid).filter(Boolean);
+
+  const dupInfo = dupCardCount > 0 ? `（其中重复关联 ${dupCardCount} 张）` : "（无重复）";
+  document.getElementById("vcCount").innerHTML = !vcShowAll && rows.length > 500
+    ? `共 ${rows.length} 张${dupInfo}（当前显示前 500 张，<a href="javascript:void(0)" style="color:var(--accent);" onclick="vcShowAll=true;renderVisionCards()">点击显示全部</a>）`
+    : `共 ${rows.length} 张${dupInfo}`;
+
+  document.getElementById("vcBody").innerHTML = visibleRows.map(r => {
+    const checked = r.uid && selectedVcIds.has(r.uid) ? "checked" : "";
+    const eqBadge = r.eqList.length
+      ? `<span class="badge ok" title="${escapeAttr(r.eqList.join('、'))}">已装备(${escapeHtml(r.eqList[0])}${r.eqList.length > 1 ? "等" : ""})</span>`
+      : `<span class="muted">未装备</span>`;
+    const dupBadge = r.cnt > 1 ? ` <span class="badge warn">×${r.cnt}</span>` : "";
+    return `
+    <tr>
+      <td style="text-align:center;"><input type="checkbox" data-vc-uid="${escapeAttr(r.uid)}" ${checked} ${r.uid ? "" : "disabled"} onclick="toggleVcSelect(event, '${escapeAttr(r.uid)}', this.checked)"></td>
+      <td title="卡种 ID: ${escapeAttr(r.vcId)} | 实例 ID: ${escapeAttr(r.uid)}">${escapeHtml(r.name)}</td>
+      <td>Lv.${r.lv}</td>
+      <td class="muted">EXP ${r.totalExp.toLocaleString()}</td>
+      <td>${eqBadge}${dupBadge}</td>
+      <td><button class="sm danger" onclick="deleteVisionCard(${r.idx})">删除</button></td>
+    </tr>`;
+  }).join("") || `<tr class="empty-row"><td colspan="6" class="muted" style="text-align:center; padding:24px;">暂无符合条件的幻兵卡</td></tr>`;
+
+  updateVcSelectionUI();
+}
+
+function updateVcSelectionUI() {
+  const btn = document.getElementById("btnDelSelectedVc");
+  const dedupBtn = document.getElementById("btnDedupSelectedVc");
+  const allCb = document.getElementById("vcSelectAll");
+  const allBtn = document.getElementById("btnSelectAllVc");
+  const n = selectedVcIds.size;
+  const allSelected = filteredVcUids.length > 0 && filteredVcUids.every(uid => selectedVcIds.has(uid));
+  if (btn) {
+    btn.textContent = `删除选中 (${n})`;
+    btn.disabled = n === 0;
+  }
+  if (dedupBtn) {
+    dedupBtn.textContent = `去重选中 (${n})`;
+    dedupBtn.disabled = n === 0;
+  }
+  if (allCb) allCb.checked = allSelected;
+  if (allBtn) {
+    allBtn.textContent = allSelected ? "取消全选" : "全选";
+    allBtn.disabled = filteredVcUids.length === 0;
+  }
+  document.querySelectorAll('#vcBody input[type="checkbox"][data-vc-uid]').forEach(cb => {
+    cb.checked = selectedVcIds.has(cb.dataset.vcUid);
+  });
+}
+
+function toggleSelectAllVcBtn() {
+  const allSelected = filteredVcUids.length > 0 && filteredVcUids.every(uid => selectedVcIds.has(uid));
+  toggleSelectAllVc(!allSelected);
+}
+
+function toggleVcSelect(e, uid, checked) {
+  if (!uid) return;
+  lastVcAnchor = applyRangeSelect(
+    Boolean(e && e.shiftKey), uid, checked, filteredVcUids,
+    id => selectedVcIds.has(id), id => selectedVcIds.add(id), id => selectedVcIds.delete(id),
+    lastVcAnchor
+  );
+  updateVcSelectionUI();
+}
+
+function toggleSelectAllVc(checked) {
+  for (const uid of filteredVcUids) {
+    if (checked) selectedVcIds.add(uid);
+    else selectedVcIds.delete(uid);
+  }
+  lastVcAnchor = null;
+  updateVcSelectionUI();
+}
+
+async function deleteVisionCard(idx) {
+  const cards = saveData?.vision_cards;
+  if (!Array.isArray(cards) || !cards[idx]) return;
+  const card = cards[idx];
+  const uid = String(card.user_vc_id ?? "");
+  const eqMap = getVcEquipMap();
+  const eqList = eqMap.get(uid) || [];
+  if (eqList.length > 0) {
+    const name = lookupVcName(card.vc_id);
+    if (!await uiConfirm(`「${name}」(Lv.${card.level ?? 1}) 当前正被 ${eqList.join("、")} 装备/展示，删除后将自动卸下。确认删除吗？`, { title: "删除幻兵卡", okText: "确认删除", danger: true })) return;
+  }
+  cards.splice(idx, 1);
+  if (uid) {
+    selectedVcIds.delete(uid);
+    clearVcReferences(new Set([uid]));
+  }
+  markDirty();
+  renderVisionCards();
+  if (eqList.length > 0) renderRoster();
+}
+
+async function deleteSelectedVisionCards() {
+  const cards = saveData?.vision_cards;
+  if (!Array.isArray(cards) || selectedVcIds.size === 0) return;
+
+  const eqMap = getVcEquipMap();
+  const toDelete = new Set();
+  let eqCount = 0;
+  for (const c of cards) {
+    const uid = String(c.user_vc_id ?? "");
+    if (uid && selectedVcIds.has(uid)) {
+      toDelete.add(uid);
+      if ((eqMap.get(uid) || []).length > 0) eqCount++;
+    }
+  }
+  if (toDelete.size === 0) return;
+
+  const eqTip = eqCount > 0 ? `\n其中有 ${eqCount} 张正在被兵员装备或主界面展示，删除时会自动卸下。` : "";
+  if (!await uiConfirm(`确定要批量删除选中的 ${toDelete.size} 张幻兵卡吗？${eqTip}`, { title: "批量删除幻兵卡", okText: "确认删除", danger: true })) return;
+
+  saveData.vision_cards = cards.filter(c => !toDelete.has(String(c.user_vc_id ?? "")));
+  clearVcReferences(toDelete);
+  selectedVcIds.clear();
+  markDirty();
+  renderVisionCards();
+  if (eqCount > 0) renderRoster();
+  setStatus(`已批量删除 ${toDelete.size} 张幻兵卡。`);
+}
+
+async function dedupVisionCards() {
+  const cards = saveData?.vision_cards;
+  if (!Array.isArray(cards) || cards.length === 0) {
+    showToast("当前存档没有幻兵卡。", "warn");
+    return;
+  }
+  if (selectedVcIds.size === 0) {
+    showToast("请先勾选要去重的幻兵卡。", "warn");
+    return;
+  }
+
+  const eqMap = getVcEquipMap();
+  const selectedGroups = new Map();
+  const keepIdxSet = new Set();
+
+  cards.forEach((c, idx) => {
+    const uid = String(c.user_vc_id ?? "");
+    if (!uid || !selectedVcIds.has(uid)) {
+      // 未选中的幻兵卡原封不动保留
+      keepIdxSet.add(idx);
+      return;
+    }
+    const vcId = String(c.vc_id ?? "");
+    if (!selectedGroups.has(vcId)) selectedGroups.set(vcId, []);
+    selectedGroups.get(vcId).push({ c, idx });
+  });
+
+  const remap = {};
+  let dupTypes = 0;
+  let delCount = 0;
+  let selectedKeepCount = 0;
+
+  for (const [, list] of selectedGroups) {
+    if (list.length <= 1) {
+      keepIdxSet.add(list[0].idx);
+      selectedKeepCount++;
+      continue;
+    }
+    dupTypes++;
+    list.sort((a, b) => {
+      const lvDiff = Number(b.c.level ?? 1) - Number(a.c.level ?? 1);
+      if (lvDiff !== 0) return lvDiff;
+      const tExpDiff = Number(b.c.total_exp ?? 0) - Number(a.c.total_exp ?? 0);
+      if (tExpDiff !== 0) return tExpDiff;
+      const expDiff = Number(b.c.exp ?? 0) - Number(a.c.exp ?? 0);
+      if (expDiff !== 0) return expDiff;
+      const eqB = eqMap.has(String(b.c.user_vc_id ?? "")) ? 1 : 0;
+      const eqA = eqMap.has(String(a.c.user_vc_id ?? "")) ? 1 : 0;
+      if (eqB !== eqA) return eqB - eqA;
+      return a.idx - b.idx;
+    });
+
+    const keep = list[0];
+    keepIdxSet.add(keep.idx);
+    selectedKeepCount++;
+    const keepUid = String(keep.c.user_vc_id ?? "");
+    for (let i = 1; i < list.length; i++) {
+      delCount++;
+      const dropUid = String(list[i].c.user_vc_id ?? "");
+      if (dropUid && keepUid) remap[dropUid] = keepUid;
+    }
+  }
+
+  if (delCount === 0) {
+    showToast("所选幻兵卡中没有同种重复卡，无需去重。", "warn");
+    return;
+  }
+
+  if (!await uiConfirm(`在选中的 ${selectedVcIds.size} 张幻兵卡中检测到 ${dupTypes} 种重复卡：\n将删除 ${delCount} 张低等级重复卡，每种保留强化等级最高的一张（选中部分保留 ${selectedKeepCount} 张，未选中的卡片不受影响）。\n若被删除的重复卡已装备在兵员或主界面上，将自动把装备迁移至保留的最高级卡。\n\n确认执行去重吗？`, { title: "去重确认", okText: "执行去重" })) {
+    return;
+  }
+
+  const migrated = replaceVcReferences(remap);
+  saveData.vision_cards = cards.filter((_, idx) => keepIdxSet.has(idx));
+  selectedVcIds.clear();
+  lastVcAnchor = null;
+  markDirty();
+  renderVisionCards();
+  if (migrated > 0) renderRoster();
+  setStatus(`选中幻兵卡去重完成：删除 ${delCount} 张重复卡，当前共 ${saveData.vision_cards.length} 张` + (migrated > 0 ? `（已自动迁移 ${migrated} 处装备引用）` : "") + "。");
 }
 
 function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
