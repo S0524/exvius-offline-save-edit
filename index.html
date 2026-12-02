@@ -750,7 +750,9 @@ let manifestName = "";
 let manifestObj = null;
 let lastBlobUrl = null;
 let addItemTypeManual = false;
-let names = { items: {}, equipment: {}, materia: {}, units: {}, vision_cards: {} };
+let names = { items: {}, equipment: {}, materia: {}, units: {}, vision_cards: {}, unit_base: {}, unit_to_base: {} };
+let importantItemSet = new Set();
+let excludedIdSets = { items: new Set(), equipment: new Set(), materia: new Set() };
 
 let lastItemHits = [];
 let lastUnitHits = [];
@@ -812,8 +814,10 @@ const T2S_PRE_RE  = new RegExp(Object.keys(T2S_PRE).sort((a,b) => b.length - a.l
 const T2S_POST_RE = new RegExp(Object.keys(T2S_POST).sort((a,b) => b.length - a.length).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
 let normNames = { items: {}, equipment: {}, materia: {}, units: {}, vision_cards: {} };
 function normSearch(str) {
-  const s = String(str || "");
+  let s = String(str || "");
   if (!s) return "";
+  // 全角 ASCII 与全角空格转半角，便于中英/括号/数字互通检索
+  s = s.replace(/\u3000/g, " ").replace(/[\uFF01-\uFF5E]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
   const saved = [];
   let masked = s.replace(T2S_PRE_RE, m => {
     saved.push(T2S_PRE[m]);
@@ -822,7 +826,29 @@ function normSearch(str) {
   let out = "";
   for (const ch of masked) out += T2S_CHAR.get(ch) || ch;
   if (saved.length) out = out.replace(/[\uE000-\uEFFF]/g, m => saved[m.charCodeAt(0) - 0xE000] || m);
-  return out.replace(T2S_POST_RE, m => T2S_POST[m]).toLowerCase();
+  return out
+    .replace(T2S_POST_RE, m => T2S_POST[m])
+    .toLowerCase()
+    .replace(/[☆★]/g, "★")
+    .replace(/★(\d)/g, "$1★")
+    .replace(/(\d)星/g, "$1★")
+    .replace(/[·‧・･‐‑‒–—―]/g, "·");
+}
+function compactSearch(normStr) {
+  return String(normStr || "").replace(/[\s·()\[\]{}\-_/:,.'"+!?~]+/g, "");
+}
+function splitSearchTokens(normQuery) {
+  return String(normQuery || "").trim().split(/\s+/).filter(Boolean);
+}
+function matchesSearchTokens(nl, id, tokens) {
+  if (!tokens.length) return true;
+  const cnl = compactSearch(nl);
+  for (const t of tokens) {
+    const ct = compactSearch(t);
+    if (nl.includes(t) || id.includes(t) || (ct && cnl.includes(ct))) continue;
+    return false;
+  }
+  return true;
 }
 
 // 自动加载同目录中文图鉴
@@ -843,7 +869,16 @@ function applyNames(d, msg) {
     equipment: d.equipment || {},
     materia: d.materia || {},
     units: d.units || {},
-    vision_cards: d.vision_cards || {}
+    vision_cards: d.vision_cards || {},
+    unit_base: d.unit_base || {},
+    unit_to_base: d.unit_to_base || {}
+  };
+  importantItemSet = new Set((d.important_item_ids || []).map(String));
+  const ex = d.excluded_ids || {};
+  excludedIdSets = {
+    items: new Set((ex.items || []).map(String)),
+    equipment: new Set((ex.equipment || []).map(String)),
+    materia: new Set((ex.materia || []).map(String))
   };
   normNames = { items: {}, equipment: {}, materia: {}, units: {}, vision_cards: {} };
   for (const cat of ["items", "equipment", "materia", "units", "vision_cards"]) {
@@ -1145,13 +1180,14 @@ function renderItems() {
   if (needle !== lastItemsFilter) { itemsShowAll = false; lastItemsFilter = needle; }
 
   const rows = [];
+  const filterTokens = splitSearchTokens(needle);
   const items = saveData?.inventory?.items || [];
   items.forEach((e, idx) => {
     const id = e.item_id ?? 0, type = e.item_type ?? 20, count = e.count ?? 0;
-    const typeLabel = type === 22 ? "能力" : "道具";
+    const typeLabel = type === 22 ? "能力" : (type === 23 ? "重要道具" : "道具");
     const name = lookupItemName(id, type);
     const normName = (type === 22 ? (normNames.materia[String(id)] || normNames.items[String(id)]) : (normNames.items[String(id)] || normNames.materia[String(id)])) || normSearch(name);
-    if (!needle || `${id} ${normName} ${typeLabel}`.includes(needle)) {
+    if (!needle || matchesSearchTokens(`${normName} ${typeLabel}`, String(id), filterTokens)) {
       rows.push({ sec: 0, idx, typeLabel, id, name, count });
     }
   });
@@ -1160,7 +1196,7 @@ function renderItems() {
     const id = e.item_id ?? 0, count = e.count ?? 0;
     const name = lookupEquipName(id);
     const normName = normNames.equipment[String(id)] || normNames.items[String(id)] || normSearch(name);
-    if (!needle || `${id} ${normName} 装备`.includes(needle)) {
+    if (!needle || matchesSearchTokens(`${normName} 装备`, String(id), filterTokens)) {
       rows.push({ sec: 1, idx, typeLabel: "装备", id, name, count });
     }
   });
@@ -1299,17 +1335,21 @@ function searchItemDict() {
   }
 
   const hits = [];
-  const scan = (map, normMap, kind, label) => {
+  const qTokens = splitSearchTokens(q);
+  const scan = (map, normMap, kind, label, excludedSet) => {
     for (const [id, name] of Object.entries(map)) {
+      if (excludedSet && excludedSet.has(id)) continue;
       const nl = normMap[id] ?? normSearch(name);
-      if (nl.includes(q) || id.includes(q)) {
-        hits.push({ id, name, kind, label, score: matchScore(nl, id, q) });
+      if (matchesSearchTokens(nl, id, qTokens)) {
+        const effKind = (kind === "item" && importantItemSet.has(id)) ? "important" : kind;
+        const effLabel = effKind === "important" ? "重要道具" : label;
+        hits.push({ id, name, kind: effKind, label: effLabel, score: matchScore(nl, id, q) });
       }
     }
   };
-  scan(names.items, normNames.items, "item", "道具");
-  scan(names.materia, normNames.materia, "materia", "能力");
-  scan(names.equipment, normNames.equipment, "equipment", "装备");
+  scan(names.items, normNames.items, "item", "道具", excludedIdSets.items);
+  scan(names.materia, normNames.materia, "materia", "能力", excludedIdSets.materia);
+  scan(names.equipment, normNames.equipment, "equipment", "装备", excludedIdSets.equipment);
 
   hits.sort((a, b) => a.score - b.score || a.name.length - b.name.length || b.id.localeCompare(a.id));
   lastItemHits = hits;
@@ -1425,7 +1465,7 @@ function updateItemHitsSelectionUI() {
       document.getElementById("addItemSection").value = "1";
     } else {
       document.getElementById("addItemSection").value = "0";
-      document.getElementById("addItemType").value = only.kind === "materia" ? "22" : "20";
+      document.getElementById("addItemType").value = only.kind === "materia" ? "22" : (only.kind === "important" ? "23" : "20");
     }
     banner.textContent = `已选择：${only.name}（${only.label}）`;
     banner.classList.remove("hidden");
@@ -1447,10 +1487,8 @@ function addSingleItemToSave(sec, itemType, id, count) {
   let existing = null;
   if (sec === 1) {
     existing = arr.find(e => e.item_id === id);
-  } else if (addItemTypeManual) {
-    existing = arr.find(e => e.item_id === id && e.item_type === itemType);
   } else {
-    existing = arr.find(e => e.item_id === id);
+    existing = arr.find(e => e.item_id === id && Number(e.item_type) === Number(itemType));
   }
 
   if (existing) {
@@ -1472,7 +1510,7 @@ function submitAddItem() {
     } else {
       for (const h of picked) {
         const sec = h.kind === "equipment" ? 1 : 0;
-        const itemType = h.kind === "materia" ? 22 : 20;
+        const itemType = h.kind === "materia" ? 22 : (h.kind === "important" ? 23 : 20);
         addSingleItemToSave(sec, itemType, Number(h.id), count);
       }
     }
@@ -1486,9 +1524,11 @@ function submitAddItem() {
   }
 
   const sec = Number(document.getElementById("addItemSection").value);
-  const manualType = Number(document.getElementById("addItemType").value) || 20;
   const id = Number(document.getElementById("addItemId").value);
   if (!id || id <= 0) return uiAlert("请先搜索并勾选要添加的物品");
+  const manualType = addItemTypeManual
+    ? (Number(document.getElementById("addItemType").value) || 20)
+    : (importantItemSet.has(String(id)) ? 23 : (Number(document.getElementById("addItemType").value) || 20));
 
   addSingleItemToSave(sec, manualType, id, count);
   markDirty();
@@ -1648,10 +1688,28 @@ function searchUnitDict() {
   }
 
   const hits = [];
-  for (const [id, name] of Object.entries(names.units)) {
+  const qTokens = splitSearchTokens(q);
+  const hasBaseMap = names.unit_base && Object.keys(names.unit_base).length > 0;
+  const seenBase = new Set();
+
+  // 若用户输入了高星觉醒或 BS 形态的精确数字 ID，自动映射到对应的最低星级基础兵员
+  if (hasBaseMap && /^\d+$/.test(q) && names.unit_to_base && names.unit_to_base[q]) {
+    const baseId = String(names.unit_to_base[q]);
+    const baseName = names.units[baseId] || names.units[q] || `兵员 #${baseId}`;
+    const starLabel = names.unit_base[baseId] || `${baseId.slice(-1)}★`;
+    hits.push({ id: baseId, name: baseName, starLabel, mappedFrom: q, score: -1 });
+    seenBase.add(baseId);
+  }
+
+  const unitPool = hasBaseMap ? Object.keys(names.unit_base) : Object.keys(names.units);
+  for (const id of unitPool) {
+    if (seenBase.has(id)) continue;
+    const name = names.units[id];
+    if (!name) continue;
     const nl = normNames.units[id] ?? normSearch(name);
-    if (nl.includes(q) || id.includes(q)) {
-      hits.push({ id, name, star: id.slice(-1), score: matchScore(nl, id, q) });
+    if (matchesSearchTokens(nl, id, qTokens)) {
+      const starLabel = hasBaseMap ? names.unit_base[id] : `${id.slice(-1)}★`;
+      hits.push({ id, name, starLabel, score: matchScore(nl, id, q) });
     }
   }
   hits.sort((a, b) => a.score - b.score || a.name.length - b.name.length || b.id.localeCompare(a.id));
@@ -1667,8 +1725,8 @@ function renderUnitHits(showAll) {
   const hasExactId = isNumericId && lastUnitHits.some(h => h.id === q);
 
   const allHits = lastUnitHits.slice();
-  if (isNumericId && !hasExactId) {
-    allHits.push({ id: q, name: `未收录兵员 #${q}`, star: q.slice(-1), isCustom: true });
+  if (isNumericId && !hasExactId && !(names.unit_to_base && names.unit_to_base[q])) {
+    allHits.push({ id: q, name: `未收录兵员 #${q}`, starLabel: `${q.slice(-1)}★`, isCustom: true });
   }
   orderedUnitHitKeys = allHits.map(h => String(h.id));
 
@@ -1690,7 +1748,9 @@ function renderUnitHits(showAll) {
     const titleHtml = h.isCustom
       ? `<span>直接使用该兵员 ID：<b>${escapeHtml(h.id)}</b></span>`
       : `<span>${escapeHtml(h.name)}</span>`;
-    const badgeText = h.isCustom ? "自定义 ID" : `${h.star}★ · ${h.id}`;
+    const badgeText = h.isCustom
+      ? "自定义 ID"
+      : (h.mappedFrom ? `已映射最低星级 · ${h.starLabel} · ${h.id}` : `${h.starLabel} · ${h.id}`);
     return `
     <div class="hit-item${sel ? " selected" : ""}" data-hit-key="${escapeAttr(k)}" onclick="toggleUnitHitRow(event, '${escapeAttr(k)}')">
       <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin:0; flex:1; min-width:0;" onclick="event.stopPropagation()">
@@ -1713,7 +1773,8 @@ function renderUnitHits(showAll) {
 function findUnitHitByKey(id) {
   const found = lastUnitHits.find(h => String(h.id) === String(id));
   if (found) return found;
-  return { id: String(id), name: `未收录兵员 #${id}`, star: String(id).slice(-1), isCustom: true };
+  const sl = (names.unit_base && names.unit_base[String(id)]) || `${String(id).slice(-1)}★`;
+  return { id: String(id), name: names.units[String(id)] || `未收录兵员 #${id}`, starLabel: sl, isCustom: !names.units[String(id)] };
 }
 function toggleUnitHitRow(e, k) {
   const nextChecked = !selectedUnitHitMap.has(k);
@@ -1762,7 +1823,7 @@ function updateUnitHitsSelectionUI() {
   if (n === 1) {
     const only = Array.from(selectedUnitHitMap.values())[0];
     document.getElementById("addUnitMaster").value = only.id;
-    banner.textContent = `已选择兵员：${only.name}${only.isCustom ? "" : ` (${only.star}★)`}`;
+    banner.textContent = `已选择兵员：${only.name}${only.isCustom ? "" : ` (${only.starLabel})`}`;
     banner.classList.remove("hidden");
   } else if (n > 1) {
     document.getElementById("addUnitMaster").value = "";
@@ -1784,14 +1845,22 @@ function defaultAffinityForUnit(masterId) {
   }
   return [["", ""], ["", ""]];
 }
+function normalizeBaseUnitId(masterId) {
+  const s = String(masterId);
+  if (names.unit_to_base && names.unit_to_base[s]) {
+    return Number(names.unit_to_base[s]);
+  }
+  return Number(masterId);
+}
 function addSingleUnitToSave(master, level, exp, fav) {
+  const baseMaster = normalizeBaseUnitId(master);
   if (!Array.isArray(saveData.roster)) saveData.roster = [];
   const tpl = saveData.roster[0] ? JSON.parse(JSON.stringify(saveData.roster[0])) : {};
   const inst = nextInstanceId(saveData.roster);
-  const [affinityPoints, affinityInfo] = defaultAffinityForUnit(master);
+  const [affinityPoints, affinityInfo] = defaultAffinityForUnit(baseMaster);
   Object.assign(tpl, {
     instance_id: String(inst),
-    master_id: String(master),
+    master_id: String(baseMaster),
     level, exp, total_exp: 0, lb_exp: 0, nv_ex_level: 0,
     guest: 0, storage_state: 0, favourite: fav ? 1 : 0,
     granted_rarity: null, first_get_unit_id: null, lb_level: 1,
@@ -1800,6 +1869,7 @@ function addSingleUnitToSave(master, level, exp, fav) {
     affinity_points: affinityPoints, affinity_info: affinityInfo, skin_id: 0
   });
   saveData.roster.push(tpl);
+  return baseMaster;
 }
 function submitAddUnit() {
   const level = Number(document.getElementById("addUnitLevel").value) || 1;
@@ -1823,12 +1893,13 @@ function submitAddUnit() {
 
   const master = Number(document.getElementById("addUnitMaster").value);
   if (!master || master <= 0) return uiAlert("请先搜索并勾选要新增的兵员");
-  addSingleUnitToSave(master, level, exp, fav);
+  const actualMaster = addSingleUnitToSave(master, level, exp, fav);
   if (saveData.counts) saveData.counts.unit = saveData.roster.length;
   markDirty();
   closeModal("modalAddUnit");
   renderRoster();
-  setStatus(`已新增兵员：${names.units[String(master)] || master}`);
+  const mappedNote = actualMaster !== master ? `（已自动统一为最低星级 #${actualMaster}）` : "";
+  setStatus(`已新增兵员：${names.units[String(actualMaster)] || actualMaster}${mappedNote}`);
 }
 
 function openEditUnit(idx) {
