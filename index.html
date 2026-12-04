@@ -1528,7 +1528,11 @@ function submitAddItem() {
   if (!id || id <= 0) return uiAlert("请先搜索并勾选要添加的物品");
   const manualType = addItemTypeManual
     ? (Number(document.getElementById("addItemType").value) || 20)
-    : (importantItemSet.has(String(id)) ? 23 : (Number(document.getElementById("addItemType").value) || 20));
+    : (importantItemSet.has(String(id))
+        ? 23
+        : (names.materia[String(id)] && !names.items[String(id)]
+            ? 22
+            : (Number(document.getElementById("addItemType").value) || 20)));
 
   addSingleItemToSave(sec, manualType, id, count);
   markDirty();
@@ -1638,11 +1642,18 @@ async function deleteSelectedRoster() {
 
   const delSet = new Set(selectedRosterKeys);
   const keepList = [];
+  const delInstIds = new Set();
   let delCount = 0;
   roster.forEach((u, idx) => {
     const key = String(u.instance_id ?? "") || `idx:${idx}`;
-    if (delSet.has(key)) delCount++;
-    else keepList.push(u);
+    if (delSet.has(key)) {
+      delCount++;
+      if (u.instance_id != null && String(u.instance_id) !== "") {
+        delInstIds.add(String(u.instance_id));
+      }
+    } else {
+      keepList.push(u);
+    }
   });
   if (delCount === 0) return;
   if (keepList.length === 0) {
@@ -1653,6 +1664,13 @@ async function deleteSelectedRoster() {
 
   saveData.roster = keepList;
   if (saveData.counts) saveData.counts.unit = saveData.roster.length;
+  if (delInstIds.size > 0 && saveData.party && Array.isArray(saveData.party.decks)) {
+    for (const deck of saveData.party.decks) {
+      if (deck && Array.isArray(deck.members)) {
+        deck.members = deck.members.filter(m => !delInstIds.has(String(m?.instance_id ?? "")));
+      }
+    }
+  }
   selectedRosterKeys.clear();
   lastRosterAnchor = null;
   markDirty();
